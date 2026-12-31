@@ -1,20 +1,21 @@
 """Konstanten von HomeForge."""
 
 DOMAIN = "homeforge"
-VERSION = "0.4.1"
+VERSION = "0.5.0"
 
 # Bereich -> Name
 MODULES = {
     "heating": "Heizraum",
     "heatpump": "Wärmepumpe",
     "laundry": "Waschraum",
-    "water": "Wasser",
-    "miner": "Miner",
-    "printer": "3D-Drucker",
-    "nas": "NAS",
+    "water": "Entkalkungsanlage",
+    "miner": "Antminer",
+    "printer": "BambuLab 3D-Drucker",
+    "nas": "UGREEN NAS",
     "knx": "KNX",
     "vacuum": "Saugroboter",
     "house": "Hausansicht",
 }
 
 ENERGY = ("pv", "house", "grid", "battery", "soc")
+PLANT = ("outside", "flow", "buffer", "water")

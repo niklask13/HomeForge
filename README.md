@@ -2,12 +2,12 @@
 
 **Dein Home-Assistant-Dashboard zum Zusammenklicken.** Du wählst, was du hast, und HomeForge baut daraus die Seiten. Ohne YAML-Programmierung, mit deinen Räumen und Geräten.
 
-> Testversion 0.4. Bitte erst ausprobieren, bevor du dich im Alltag darauf verlässt. Rückmeldungen sind willkommen.
+> Testversion 0.5. Bitte erst ausprobieren, bevor du dich im Alltag darauf verlässt. Rückmeldungen sind willkommen.
 
 ## Was er kann
 - **Raumkacheln** je Etage: Licht mit Helligkeit, Rollläden, Heizung, Lüfter, Temperatur
 - **Energiefluss**: PV, Netz, Akku und Haus mit bewegten Linien
-- **Weitere Seiten**, nur wenn ausgewählt: Heizraum, Wärmepumpe, Waschraum, Wasser, Miner, 3D-Drucker, NAS, KNX, Saugroboter, Hausansicht mit eigenem Foto oder 3D-Modell
+- **Weitere Seiten**, nur wenn ausgewählt: Heizraum, Wärmepumpe, Waschraum, Entkalkungsanlage, Antminer, BambuLab 3D-Drucker, UGREEN NAS, KNX, Saugroboter, Hausansicht mit eigenem Foto oder 3D-Modell
 - **Heizungsregelung** auf der Wärmepumpen-Seite: Raum-Soll, Warmwasser-Soll, Betriebsart, immer mit Rückfrage
 - **Selbst anpassen**: Kacheln verschieben, anlegen, umbenennen, löschen
 - **Szenen** auf den Raumseiten
@@ -40,6 +40,9 @@ Danach steht **HomeForge** in der Seitenleiste. Falls nicht: Seite neu laden bzw
 **Später etwas ändern:** Einstellungen → Geräte & Dienste → HomeForge → **Konfigurieren**.
 
 ## Bedienen und anpassen
+- **Oben:** Räume, Energie, Technik und Haus, darunter die Etagen bzw. Geräteseiten.
+- **Alles aus / Auf / Zu** je Etage. Welche Geräte dazugehören, wählst du unter „▦ Anpassen“ → „Auswahl“. Schalter sind erst nach dem Anhaken dabei.
+- **Anlagenbild:** Vier Temperatursensoren im Konfigurator wählen (Außen, Vorlauf, Puffer, Warmwasser).
 - **Gerätedetails:** auf den Namen tippen.
 - **▦ Anpassen** (unten rechts, nur Administratoren):
   - „✥ ziehen“ verschiebt eine Kachel, „Breite − / +“ ändert die Breite.

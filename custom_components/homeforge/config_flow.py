@@ -12,7 +12,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
-from .const import DOMAIN, ENERGY, MODULES
+from .const import DOMAIN, ENERGY, MODULES, PLANT
 from .suggest import LIMIT, fits
 
 IMAGE_TYPES = (".jpg", ".jpeg", ".png", ".webp")
@@ -28,7 +28,7 @@ def _suggest(hass: HomeAssistant, module: str) -> list[str]:
             continue
         if fits(module, state.entity_id, state.name, entry.platform if entry else None):
             hits.append(state.entity_id)
-    return hits if module == "heatpump" else hits[:LIMIT]
+    return hits[:24] if module == "heatpump" else hits[:LIMIT]
 
 
 CONTROL_DOMAINS = ["number", "input_number", "select", "input_select", "climate", "water_heater"]
@@ -103,6 +103,9 @@ class _Wizard:
             if user_input.pop("house_clear", False):
                 self.data.pop("house_image", None)
                 self.data.pop("house_model", None)
+            if "heating" in modules or "heatpump" in modules:
+                for key in PLANT:
+                    self.data.pop(f"plant_{key}", None)
             if energy:
                 for key in ENERGY:
                     self.data.pop(f"energy_{key}", None)
@@ -129,7 +132,12 @@ class _Wizard:
             for key in ENERGY:
                 config = selector.EntitySelectorConfig(domain="sensor")
                 fields[f"energy_{key}"] = (selector.EntitySelector(config), None)
+            fields["grid_invert"] = (selector.BooleanSelector(), False)
             fields["flowcolor"] = (selector.ColorRGBSelector(), [255, 200, 61])
+        if "heating" in modules or "heatpump" in modules:
+            for key in PLANT:
+                config = selector.EntitySelectorConfig(domain="sensor")
+                fields[f"plant_{key}"] = (selector.EntitySelector(config), None)
         if "heatpump" in modules:
             config = selector.EntitySelectorConfig(multiple=True, domain=CONTROL_DOMAINS)
             suggested = [e for e in _suggest(self.hass, "heatpump") if e.split(".")[0] in CONTROL_DOMAINS]

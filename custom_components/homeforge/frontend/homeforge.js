@@ -1,59 +1,78 @@
-/* HomeForge 0.4 – Oberfläche für Home Assistant */
+/* HomeForge 0.5 – Oberfläche für Home Assistant */
 (() => {
-const VERSION = '0.4.1';
+const VERSION = '0.5.0';
 const MODS = {
   heating: { n: 'Heizraum', p: 'heizraum', i: 'mdi:heating-coil', re: /heiz|puffer|vorlauf|ruecklauf|rücklauf|warmwasser|kessel|boiler|w(ae|ä)rmepumpe|heat/i },
   laundry: { n: 'Waschraum', p: 'waschraum', i: 'mdi:washing-machine', re: /wasch|trockner|sp(ue|ü)l|washer|dryer|dishwash/i },
-  water:   { n: 'Wasser', p: 'wasser', i: 'mdi:water', re: /entkalk|enthaert|enthärt|wasser(zaehler|zähler|verbrauch)|salz|softener/i },
-  miner:   { n: 'Miner', p: 'miner', i: 'mdi:pickaxe', re: /miner|hashrate|hash_rate|antminer/i },
-  printer: { n: '3D-Drucker', p: 'drucker', i: 'mdi:printer-3d', re: /printer|drucker|nozzle|duese|düse|bambu|octoprint|prusa/i },
+  water:   { n: 'Entkalkungsanlage', p: 'wasser', i: 'mdi:water', re: /entkalk|enthaert|enthärt|wasser(zaehler|zähler|verbrauch)|salz|softener/i },
+  miner:   { n: 'Antminer', p: 'miner', i: 'mdi:pickaxe', re: /miner|hashrate|hash_rate|antminer/i },
+  printer: { n: 'BambuLab 3D-Drucker', p: 'drucker', i: 'mdi:printer-3d', re: /printer|drucker|nozzle|duese|düse|bambu|octoprint|prusa/i },
   knx:     { n: 'KNX', p: 'knx', i: 'mdi:lan', re: /(?!)/, platform: 'knx' },
   heatpump:{ n: 'Wärmepumpe', p: 'waermepumpe', i: 'mdi:heat-pump', re: /w(ae|ä)rmepumpe|heat.?pump|ochsner|vitocal|luxtronik/i },
   vacuum:  { n: 'Saugroboter', p: 'sauger', i: 'mdi:robot-vacuum', re: /^vacuum\.|saugroboter/i },
   house:   { n: 'Hausansicht', p: 'haus', i: 'mdi:home-city', re: /^(person|weather)\./i },
-  nas:     { n: 'NAS', p: 'nas', i: 'mdi:nas', re: /\bnas\b|nas_|diskstation|synology|ugreen|qnap/i },
+  nas:     { n: 'UGREEN NAS', p: 'nas', i: 'mdi:nas', re: /\bnas\b|nas_|diskstation|synology|ugreen|qnap/i },
 };
 const ENERGY = { pv: 'PV-Erzeugung', house: 'Hausverbrauch', grid: 'Netz (+ Bezug)', battery: 'Batterie (+ Laden)', soc: 'Akkustand %' };
 const DOMAINS = ['light','switch','cover','climate','fan','sensor','binary_sensor','scene','script','button','input_boolean','vacuum','number','select','input_number','input_select','water_heater'];
 
 const areaOf = (h, id) => { const e = h.entities?.[id]; return e?.area_id || h.devices?.[e?.device_id]?.area_id || null; };
+const GERAETE = /back ?ofen|oven|cavity|kochfeld|hob|nozzle|duese|düse|druckbett|cpu|disk|k(ue|ü)hl|gefrier|freezer|fridge/i;
+// Reihenfolge der Etagen: Erdgeschoss, Obergeschosse, Keller, Außen, ohne Etage
+function floorRank(h, f) {
+  if (!f) return 100;
+  const name = h.floors?.[f]?.name || f, level = h.floors?.[f]?.level;
+  if (/au(ß|ss)en|garten/i.test(name)) return 90;
+  if (/keller|untergescho/i.test(name)) return 50;
+  if (typeof level === 'number') return level < 0 ? 50 - level : level;
+  if (/erdgescho|^eg$/i.test(name)) return 0;
+  const m = name.match(/(\d+)\s*\.?\s*(og|ober)/i);
+  return m ? Number(m[1]) : 40;
+}
 const usable = (h, id) => { const e = h.entities?.[id]; return !e?.hidden && !e?.entity_category; };
 
 function roomEntities(h, area, cfg) {
   const want = ['light','cover','climate','fan', ...(cfg.switches ? ['switch'] : [])];
   const hide = new Set(cfg.hide || []);
   return Object.keys(h.states).filter(id => areaOf(h, id) === area && usable(h, id) && !hide.has(id) &&
-    (want.includes(id.split('.')[0]) || (id.startsWith('sensor.') && h.states[id].attributes.device_class === 'temperature')))
+    (want.includes(id.split('.')[0]) || (id.startsWith('sensor.') && h.states[id].attributes.device_class === 'temperature' && !GERAETE.test(id + ' ' + (h.states[id].attributes.friendly_name || '')))))
     .sort((a, b) => want.indexOf(a.split('.')[0]) - want.indexOf(b.split('.')[0]));
 }
 
 const boardView = (title, path, icon, board, tiles, extra) => ({ title, path, icon, panel: true, cards: [{ type: 'custom:hb-board', board, tiles, ...extra }] });
 function build(config, h) {
-  const views = [];
+  const views = [], inRooms = new Set();
   if (config.rooms) {
     const areas = (config.areas || []).filter(a => h.areas?.[a]);
-    for (const f of [...new Set(areas.map(a => h.areas[a].floor_id || ''))]) {
+    const floors = [...new Set(areas.map(a => h.areas[a].floor_id || ''))].sort((a, b) => floorRank(h, a) - floorRank(h, b));
+    for (const f of floors) {
       const tiles = areas.filter(a => (h.areas[a].floor_id || '') === f).map(a => ({ id: a, title: h.areas[a].name, icon: h.areas[a].icon || 'mdi:sofa', items: roomEntities(h, a, config) })).filter(t => t.items.length);
-      if (tiles.length) views.push(boardView(h.floors?.[f]?.name || 'Räume', 'raeume-' + (f || 'haus'), h.floors?.[f]?.icon || 'mdi:floor-plan', 'raeume-' + (f || 'haus'), tiles, { confirm: !!config.confirm, scenes: true }));
+      tiles.forEach(t => t.items.forEach(id => inRooms.add(id)));
+      if (tiles.length) views.push({ ...boardView(h.floors?.[f]?.name || 'Weitere', 'raeume-' + (f || 'haus'), h.floors?.[f]?.icon || 'mdi:floor-plan', 'raeume-' + (f || 'haus'), tiles, { confirm: !!config.confirm, scenes: true, header: h.floors?.[f]?.name || 'Räume' }), group: 'Räume' });
     }
   }
-  if (config.energy) views.push({ title: 'Energie', path: 'energie', icon: 'mdi:solar-power', panel: true,
-    cards: [{ type: 'custom:hb-energy', ...Object.fromEntries(Object.keys(ENERGY).map(k => [k, config['energy_' + k]])), color: config.flowcolor }] });
+  if (config.energy) views.push({ title: 'Energie', group: 'Energie', path: 'energie', icon: 'mdi:solar-power', panel: true,
+    cards: [{ type: 'custom:hb-energy', ...Object.fromEntries(Object.keys(ENERGY).map(k => [k, config['energy_' + k]])), color: config.flowcolor, invert: !!config.grid_invert, image: config.house_image }] });
+  const plant = Object.fromEntries(['outside','flow','buffer','water'].map(k => [k, config['plant_' + k]]));
+  let plantDone = !Object.values(plant).some(Boolean);
   for (const [k, m] of Object.entries(MODS)) {
     if (!config[k]) continue;
-    const items = (config[k + '_entities'] || []).filter(id => h.states[id]);
+    let items = (config[k + '_entities'] || []).filter(id => h.states[id]);
+    if (k === 'knx') items = items.filter(id => !inRooms.has(id));
     const tiles = [{ id: k, title: m.n, icon: m.i, items }];
     if (k === 'heatpump') {
       const control = (config.heatpump_control || []).filter(id => h.states[id]);
       if (control.length) { tiles[0].items = items.filter(id => !control.includes(id)); tiles[0].title = 'Werte'; tiles.unshift({ id: 'regelung', title: 'Regelung', icon: 'mdi:tune', items: control }); }
     }
-    const view = boardView(m.n, m.p, m.i, m.p, tiles, { confirm: true });
+    if (k === 'knx' && !items.length) continue;
+    const view = { ...boardView(m.n, m.p, m.i, m.p, tiles, { confirm: true }), group: k === 'house' ? 'Haus' : 'Technik' };
+    if ((k === 'heating' || k === 'heatpump') && !plantDone) { view.cards.unshift({ type: 'custom:hb-plant', ...plant }); plantDone = true; }
     if (k === 'house' && config.house_image) view.cards.unshift({ type: 'picture', image: config.house_image });
     if (k === 'house' && config.house_model) view.cards.unshift({ type: 'model', src: config.house_model });
     if (view.cards.length > 1) view.panel = false;
     views.push(view);
   }
-  if (!views.length) views.push({ title: 'Start', cards: [{ type: 'markdown', content: 'Noch nichts ausgewählt. Öffne **Dashboard bearbeiten** und wähle deine Bereiche.' }] });
+  if (!views.length) views.push({ title: 'Start', group: 'Start', cards: [{ type: 'markdown', content: 'Noch nichts ausgewählt. Öffne **Dashboard bearbeiten** und wähle deine Bereiche.' }] });
   return { views };
 }
 
@@ -68,6 +87,12 @@ const boardCss = `:host{display:block;background:linear-gradient(160deg,#16213a,
 button{border:0;border-radius:10px;padding:8px 11px;background:rgba(255,255,255,.12);color:#fff;cursor:pointer;font-size:14px}
 button.on{background:#ffc83d;color:#111}input[type=range]{width:100%}
 .it select{max-width:100%;padding:8px;border-radius:10px;border:0;background:#2b3352;color:#fff}
+.hd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;padding:14px 16px;border-radius:20px;background:linear-gradient(120deg,#2b3d6b,#1a2442);border:1px solid rgba(255,255,255,.16)}
+.hd .ti{flex:1;min-width:150px}.hd .ti b{display:block;font-size:20px}.chip{padding:5px 10px;border-radius:20px;background:rgba(255,255,255,.1);font-size:13px}
+.hd button{display:flex;gap:6px;align-items:center;border:1px solid rgba(255,255,255,.14);border-radius:14px;font-weight:600}
+.ib{width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;flex:none}.it.act .ib{background:rgba(255,200,61,.22);color:#ffc83d}
+.bar2{flex:1 0 100%;height:8px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden}.bar2 i{display:block;height:100%;background:linear-gradient(90deg,#3b82f6,#7dd3fc)}
+.more{width:100%;margin-top:8px}.ck{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #333}.box .ck input{width:22px;height:22px;flex:none}
 .sc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.sc button{padding:14px 6px}
 .o{position:absolute;inset:0;background:rgba(10,18,32,.82);border-radius:inherit;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:safe center;overflow:auto;z-index:2}
 .z{touch-action:none;cursor:grab;background:#0a84ff;user-select:none;-webkit-user-select:none}
@@ -80,6 +105,7 @@ button.on{background:#ffc83d;color:#111}input[type=range]{width:100%}
 
 const STORE = 'homeforge';
 const FN = { light: 'Licht', switch: 'Schalter', cover: 'Rollladen', climate: 'Heizung', fan: 'Lüfter', sensor: 'Sensor', binary_sensor: 'Melder', scene: 'Szene', script: 'Skript', button: 'Taster', input_boolean: 'Umschalter', vacuum: 'Saugroboter', number: 'Zahl', select: 'Auswahl', input_number: 'Zahl', input_select: 'Auswahl', water_heater: 'Warmwasser' };
+const ICONS = { light: 'mdi:lightbulb', switch: 'mdi:power-socket-de', cover: 'mdi:window-shutter', climate: 'mdi:thermostat', fan: 'mdi:fan', sensor: 'mdi:gauge', binary_sensor: 'mdi:radiobox-marked', scene: 'mdi:palette', script: 'mdi:script-text', button: 'mdi:gesture-tap-button', input_boolean: 'mdi:toggle-switch', vacuum: 'mdi:robot-vacuum', number: 'mdi:tune', input_number: 'mdi:tune', select: 'mdi:form-select', input_select: 'mdi:form-select', water_heater: 'mdi:water-boiler' };
 const uid = () => 'k' + Math.random().toString(36).slice(2, 9);
 const clone = x => JSON.parse(JSON.stringify(x));
 function normalize(tiles) { return tiles.map(t => ({ id: t.id || uid(), title: t.title, icon: t.icon || 'mdi:home', color: t.color || '#ffffff', w: t.w || 1, x: t.x ?? null, items: (t.items || []).map(i => typeof i === 'string' ? { e: i } : i) })); }
@@ -126,7 +152,7 @@ class HbBoard extends HTMLElement {
   disconnectedCallback() { window.removeEventListener('resize', this.onResize); }
   reset() {
     const saved = this.all[this.c.board] || {};
-    this.data = { tiles: normalize(clone(saved.tiles || this.c.tiles || [])), scenes: clone(saved.scenes || []) };
+    this.data = { tiles: normalize(clone(saved.tiles || this.c.tiles || [])), scenes: clone(saved.scenes || []), pick: clone(saved.pick || {}) };
   }
   signature() { return this.data.tiles.flatMap(t => [...t.items.map(i => i.e), ...powerSensors(this.h, t.items.map(i => i.e))]).map(e => this.h.states[e]?.last_updated).join(); }
   async save() {
@@ -160,6 +186,7 @@ class HbBoard extends HTMLElement {
   render() {
     const root = this.shadowRoot; root.textContent = '';
     root.append(this.el('style', boardCss));
+    this.head = null; if (this.c.header) { this.head = this.el('div', null, 'hd'); root.append(this.head); }
     this.grid = this.el('div', null, 'g' + (this.edit ? ' ed' : '')); root.append(this.grid);
     this.ro?.disconnect(); this.ro = new ResizeObserver(() => requestAnimationFrame(() => this.layout()));
     this.nodes = new Map();
@@ -167,11 +194,45 @@ class HbBoard extends HTMLElement {
     if (this.c.scenes) this.sceneTile();
     if (this.h.user?.is_admin) {
       const bar = this.el('div', null, 'bar');
-      if (this.edit) bar.append(this.btn('+ Kachel', () => this.editTile(), 'green'), this.btn('Standard', async () => { if (await this.ask('Alle Anpassungen dieser Seite zurücksetzen?', 'Zurücksetzen')) { const old = this.data; this.data = { tiles: normalize(clone(this.c.tiles || [])), scenes: old.scenes }; if (await this.save()) { this.edit = false; this.render(); } } }));
+      if (this.edit) bar.append(this.btn('+ Kachel', () => this.editTile(), 'green'), this.btn('Standard', async () => { if (await this.ask('Alle Anpassungen dieser Seite zurücksetzen?', 'Zurücksetzen')) { const old = this.data; this.data = { tiles: normalize(clone(this.c.tiles || [])), scenes: old.scenes, pick: old.pick }; if (await this.save()) { this.edit = false; this.render(); } } }));
       bar.append(this.btn(this.edit ? '✓ Fertig' : '▦ Anpassen', async () => { if (this.edit && !(await this.save())) return; this.edit = !this.edit; this.render(); }));
+      if (this.edit && this.c.header) bar.append(this.btn('Auswahl „Alles aus / Auf / Zu“', () => this.pickDialog(), 'blue'));
       root.append(bar);
     }
     this.built = true; this.sig = this.signature(); this.fill(); this.layout();
+  }
+  // Geräte in den Kacheln, die zu „Alles aus“ bzw. „Auf / Zu“ gehören. Schalter erst nach Anhaken.
+  group(kind) {
+    const doms = kind === 'light' ? ['light', 'switch'] : ['cover'];
+    return [...new Set(this.data.tiles.flatMap(t => t.items.map(i => i.e)))].filter(id => this.h.states[id] && doms.includes(id.split('.')[0]));
+  }
+  picked(id) { return this.data.pick[id] ?? !id.startsWith('switch.'); }
+  group_do(button, kind, service) {
+    this.act(button.querySelector('span'), () => {
+      for (const d of ['light', 'switch', 'cover']) {
+        const ids = this.group(kind).filter(id => id.startsWith(d + '.') && this.picked(id));
+        if (ids.length) this.call(d, service, { entity_id: ids });
+      }
+    });
+  }
+  header() {
+    const h = this.head; h.textContent = '';
+    const lights = this.group('light'), covers = this.group('cover');
+    const ti = this.el('div', null, 'ti'); ti.append(this.el('b', this.c.header), this.el('span', new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }), 'v')); h.append(ti);
+    if (lights.length) h.append(this.el('span', lights.filter(id => this.h.states[id].state === 'on').length + ' an', 'chip'));
+    if (covers.length) h.append(this.el('span', covers.filter(id => this.h.states[id].state !== 'closed').length + ' offen', 'chip'));
+    const add = (text, icon, kind, service) => { const b = this.btn('', x => this.group_do(x, kind, service)); b.append(this.icon(icon), this.el('span', text)); h.append(b); };
+    if (lights.length) add('Alles aus', 'mdi:lightbulb-group-off', 'light', 'turn_off');
+    if (covers.length) { add('Auf', 'mdi:arrow-up-bold', 'cover', 'open_cover'); add('Zu', 'mdi:arrow-down-bold', 'cover', 'close_cover'); }
+  }
+  pickDialog() {
+    const d = this.dialog('Was gehört zu „Alles aus“ und „Auf / Zu“?');
+    for (const id of [...this.group('light'), ...this.group('cover')]) {
+      const l = this.el('label', null, 'ck'), c = this.el('input'); c.type = 'checkbox'; c.checked = this.picked(id);
+      c.onchange = () => { this.data.pick[id] = c.checked; };
+      l.append(c, this.el('span', this.h.states[id].attributes.friendly_name || id)); d.box.append(l);
+    }
+    d.box.append(this.btn('Speichern', async () => { if (await this.save()) d.close(); }, 'blue'), this.btn('Abbrechen', () => { d.close(); this.reset(); this.render(); }));
   }
   tile(t) {
     const card = this.el('div', null, 't'), head = this.el('div', null, 'h'), ic = this.icon(t.icon), body = this.el('div'), pw = this.el('div', null, 'pw');
@@ -216,6 +277,7 @@ class HbBoard extends HTMLElement {
     });
   }
   fill() {
+    if (this.head) this.header();
     for (const { t, body, pw } of this.nodes.values()) {
       body.textContent = '';
       const sensors = powerSensors(this.h, t.items.map(i => i.e));
@@ -224,7 +286,10 @@ class HbBoard extends HTMLElement {
         const sum = sensors.reduce((a, id) => { const s = this.h.states[id], v = Number(s?.state); return isNaN(v) ? a : a + v * (s.attributes.unit_of_measurement === 'kW' ? 1000 : 1); }, 0);
         pw.append(this.icon('mdi:flash'), this.el('b', String(Math.round(sum))), ' W');
       }
-      for (const item of t.items) this.row(body, item);
+      this.open ||= new Set();
+      const short = !this.edit && t.items.length > 10 && !this.open.has(t.id);
+      for (const item of short ? t.items.slice(0, 8) : t.items) this.row(body, item);
+      if (short) body.append(this.btn('Alle ' + t.items.length + ' anzeigen', () => { this.open.add(t.id); this.fill(); }, 'more'));
       if (!t.items.length) body.append(this.el('div', 'Noch keine Schaltflächen.', 'v'));
     }
   }
@@ -233,7 +298,8 @@ class HbBoard extends HTMLElement {
     const d = id.split('.')[0], row = this.el('div', null, 'it'), name = this.el('div', null, 'n'), t = { entity_id: id }, on = s.state === 'on';
     name.append(this.el('div', item.n || s.attributes.friendly_name || id), this.el('div', this.h.formatEntityState ? this.h.formatEntityState(s) : s.state + ' ' + (s.attributes.unit_of_measurement || ''), 'v'));
     name.onclick = () => this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: id }, bubbles: true, composed: true }));
-    row.append(name);
+    if (on || (d === 'cover' && s.state !== 'closed')) row.classList.add('act');
+    const box = this.el('div', null, 'ib'); box.append(this.icon(s.attributes.icon || ICONS[d] || 'mdi:shape')); row.append(box, name);
     if (s.state !== 'unavailable') {
       if (['light','switch','fan','input_boolean'].includes(d)) row.append(this.btn(on ? 'An' : 'Aus', b => this.act(b, () => this.call(d, 'toggle', t)), on ? 'on' : ''));
       else if (d === 'cover') for (const [l, svc] of [['↑','open_cover'],['■','stop_cover'],['↓','close_cover']]) row.append(this.btn(l, b => svc === 'stop_cover' ? this.call(d, svc, t) : this.act(b, () => this.call(d, svc, t))));
@@ -266,6 +332,7 @@ class HbBoard extends HTMLElement {
         r.onchange = () => { this.busy = false; this.call('light', 'turn_on', { ...t, brightness_pct: Number(r.value) }); }; row.append(r);
       }
     }
+    if (d === 'cover' && typeof s.attributes.current_position === 'number') { const bar = this.el('div', null, 'bar2'), i = this.el('i'); i.style.width = s.attributes.current_position + '%'; bar.append(i); row.append(bar); }
     body.append(row);
   }
   editTile(t) {
@@ -363,21 +430,48 @@ class HbBoard extends HTMLElement {
   }
 }
 
+const watt = x => x == null ? '–' : Math.abs(x) >= 1000 ? (x / 1000).toFixed(1).replace('.', ',') + ' kW' : Math.round(x) + ' W';
+const label = (x, y, title, val, w = 104) => `<g><rect x="${x - w / 2}" y="${y - 22}" width="${w}" height="44" rx="11" fill="#0d1630" fill-opacity=".86" stroke="#ffffff33"/><text x="${x}" y="${y - 6}" font-size="11" opacity=".75">${title}</text><text x="${x}" y="${y + 14}" font-size="16" font-weight="700">${val}</text></g>`;
+
 class HbEnergy extends HTMLElement {
-  setConfig(c) { this.c = c; if (!this.shadowRoot) this.attachShadow({ mode: 'open' }); }
+  setConfig(c) { this.c = c; this.sig = null; if (!this.shadowRoot) this.attachShadow({ mode: 'open' }); }
   getCardSize() { return 6; }
   watts(k) { const s = this.h.states[this.c[k]]; if (!s || isNaN(s.state)) return null; return Number(s.state) * (s.attributes.unit_of_measurement === 'kW' ? 1000 : 1); }
   set hass(h) {
     this.h = h;
-    const v = Object.fromEntries(['pv','house','grid','battery','soc'].map(k => [k, this.watts(k)]));
+    const v = Object.fromEntries(['pv','house','grid','battery'].map(k => [k, this.watts(k)]));
+    if (v.grid != null && this.c.invert) v.grid = -v.grid;
+    const soc = this.h.states[this.c.soc]; v.soc = soc && !isNaN(soc.state) ? Math.round(soc.state) : null;
     const sig = JSON.stringify(v); if (sig === this.sig) return; this.sig = sig;
-    const f = x => x == null ? '–' : Math.abs(x) >= 1000 ? (x / 1000).toFixed(1).replace('.', ',') + ' kW' : Math.round(x) + ' W';
-    const node = (x, y, label, val) => `<circle cx="${x}" cy="${y}" r="46" fill="#16213a" stroke="#5aa9ff"/><text x="${x}" y="${y - 8}" font-size="12">${label}</text><text x="${x}" y="${y + 14}" font-size="16" font-weight="700">${val}</text>`;
-    // toHouse: Fluss zeigt zur Mitte
-    const line = (x, y, w, toHouse) => `<path d="M${toHouse ? `${x} ${y}L180 180` : `180 180L${x} ${y}`}" stroke="${w != null && Math.abs(w) > 10 ? (this.c.color ? `rgb(${this.c.color.map(Number).join(',')})` : '#ffc83d') : '#33415f'}" stroke-width="4" fill="none" class="${w != null && Math.abs(w) > 10 ? 'fl' : ''}"/>`;
-    this.shadowRoot.innerHTML = `<style>${css}.fl{stroke-dasharray:8 8;animation:f .8s linear infinite}@keyframes f{to{stroke-dashoffset:-16}}svg{display:block;margin:auto;max-width:520px;width:100%;fill:#fff;text-anchor:middle}text{fill:#fff}</style>
-<ha-card><svg viewBox="0 0 360 360">${line(180, 55, v.pv, true)}${line(55, 180, v.grid, v.grid >= 0)}${line(305, 180, v.battery, v.battery < 0)}
-${node(180, 55, 'PV', f(v.pv))}${node(55, 180, 'Netz', f(v.grid))}${node(305, 180, v.soc == null ? 'Akku' : 'Akku ' + Math.round(v.soc) + ' %', f(v.battery))}${node(180, 180, 'Haus', f(v.house))}</svg></ha-card>`;
+    const color = this.c.color ? `rgb(${this.c.color.map(Number).join(',')})` : '#ffc83d';
+    const flow = (d, w) => { const on = w != null && Math.abs(w) > 10; return `<path d="${d}" stroke="${on ? color : '#ffffff30'}" stroke-width="3" fill="none" class="${on ? 'fl' : ''}"/>`; };
+    const stars = [[30,30],[80,60],[140,22],[250,40],[330,18],[360,75],[55,100],[300,105]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.2" fill="#fff" opacity=".6"/>`).join('');
+    const house = `<rect width="400" height="300" fill="url(#sky)"/>${stars}<rect y="232" width="400" height="68" fill="#111c2f"/>
+<path d="M95 150L200 78L305 150Z" fill="#3a2f45"/><path d="M128 139L196 92L232 117L166 164Z" fill="#1d4f91" stroke="#7dd3fc" stroke-width="1"/><path d="M150 124L188 150M172 108L210 134M148 152L214 104" stroke="#7dd3fc55" fill="none"/>
+<rect x="112" y="150" width="176" height="90" fill="#263451"/><rect x="132" y="170" width="34" height="28" rx="2" fill="#ffd97a"/><rect x="234" y="170" width="34" height="28" rx="2" fill="#ffd97a"/><rect x="185" y="190" width="30" height="50" rx="3" fill="#141d30"/>`;
+    const back = this.c.image ? `<image href="${encodeURI(this.c.image)}" width="400" height="300" preserveAspectRatio="xMidYMid slice"/>` : house;
+    this.shadowRoot.innerHTML = `<style>${css}ha-card{padding:0;overflow:hidden;margin:10px}.fl{stroke-dasharray:6 8;animation:f .8s linear infinite}@keyframes f{to{stroke-dashoffset:-14}}svg{display:block;margin:auto;max-height:68vh;width:100%;fill:#fff;text-anchor:middle}text{fill:#fff}</style>
+<ha-card><svg viewBox="0 0 400 300"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1330"/><stop offset="1" stop-color="#2a3f6e"/></linearGradient></defs>${back}
+${flow('M110 62L180 112', v.pv)}${flow(v.grid >= 0 ? 'M62 232L112 205' : 'M112 205L62 232', v.grid)}${flow(v.battery < 0 ? 'M338 232L288 205' : 'M288 205L338 232', v.battery)}
+${label(70, 52, 'PV', watt(v.pv))}${label(62, 254, v.grid != null && v.grid < 0 ? 'Einspeisung' : 'Netzbezug', watt(v.grid == null ? null : Math.abs(v.grid)))}${label(338, 254, v.soc == null ? 'Akku' : 'Akku ' + v.soc + ' %', watt(v.battery))}${label(200, 268, 'Haus', watt(v.house))}</svg></ha-card>`;
+  }
+}
+
+class HbPlant extends HTMLElement {
+  setConfig(c) { this.c = c; this.sig = null; if (!this.shadowRoot) this.attachShadow({ mode: 'open' }); }
+  getCardSize() { return 5; }
+  set hass(h) {
+    const read = k => { const s = h.states[this.c[k]]; return !s || isNaN(s.state) ? '–' : Number(s.state).toFixed(1).replace('.', ',') + ' °C'; };
+    const v = ['outside','flow','buffer','water'].map(read), sig = v.join(); if (sig === this.sig) return; this.sig = sig;
+    const pipe = (d, c) => `<path d="${d}" stroke="${c}" stroke-width="7" fill="none" stroke-linejoin="round"/>`;
+    const tank = (x, fill) => `<rect x="${x}" y="55" width="64" height="130" rx="30" fill="url(#${fill})" stroke="#ffffff55"/>`;
+    this.shadowRoot.innerHTML = `<style>${css}ha-card{padding:0;overflow:hidden;margin:10px}svg{display:block;margin:auto;max-height:68vh;width:100%;fill:#fff;text-anchor:middle}text{fill:#fff}</style>
+<ha-card><svg viewBox="0 0 400 230"><defs><linearGradient id="warm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c2410c"/><stop offset="1" stop-color="#3b4a6b"/></linearGradient><linearGradient id="blau" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b45309"/><stop offset="1" stop-color="#1e40af"/></linearGradient></defs>
+<rect width="400" height="230" fill="#141c30"/><rect y="200" width="400" height="30" fill="#0d1424"/>
+${pipe('M100 100H138V35H222V55', '#ef4444')}${pipe('M222 185V205H120V150H100', '#3b82f6')}${pipe('M222 35H332V55', '#ef4444')}${pipe('M332 185V205H222', '#3b82f6')}
+<rect x="30" y="80" width="70" height="105" rx="8" fill="#3a4664" stroke="#ffffff55"/><circle cx="65" cy="120" r="24" fill="none" stroke="#cbd5e1" stroke-width="3"/><path d="M65 98V142M43 120H87" stroke="#cbd5e1" stroke-width="3"/><rect x="42" y="156" width="46" height="8" rx="3" fill="#cbd5e1"/>
+${tank(190, 'warm')}${tank(300, 'blau')}
+${label(65, 40, 'Außen', v[0], 80)}${label(138, 122, 'Vorlauf', v[1], 68)}${label(222, 122, 'Puffer', v[2], 68)}${label(332, 122, 'Warmwasser', v[3], 84)}</svg></ha-card>`;
   }
 }
 
@@ -391,13 +485,20 @@ class HbPanel extends HTMLElement {
     if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
     const root = this.shadowRoot, views = build(this.cfg, this.h).views; root.textContent = '';
     this.active = Math.min(this.active || 0, views.length - 1);
-    const style = this.el('style', ':host{display:block;min-height:100vh;background:#0b1120;color:#fff;font:14px var(--primary-font-family,sans-serif)}nav{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;background:#16213a;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}button{flex:none;border:0;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}button.on{background:#0a84ff}a{flex:none;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;text-decoration:none;margin-left:auto}model-viewer{display:block;width:100%;height:55vh}.empty{padding:20px}');
+    const style = this.el('style', ':host{display:block;min-height:100vh;background:#0b1120;color:#fff;font:14px var(--primary-font-family,sans-serif)}nav{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;background:#16213a;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}button{flex:none;border:0;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}button.on{background:#0a84ff}a{flex:none;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;text-decoration:none;margin-left:auto}.sub{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 0}.sub[hidden]{display:none}.sub button{border-radius:18px;padding:7px 12px}model-viewer{display:block;width:100%;height:55vh}.empty{padding:20px}');
     const nav = this.el('nav'), menu = this.el('button', '☰');
     menu.onclick = () => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true })); nav.append(menu);
-    views.forEach((v, i) => { const b = this.el('button', v.title); if (i === this.active) b.className = 'on'; b.onclick = () => { this.active = i; this.draw(); }; nav.append(b); });
+    const current = views[this.active].group;
+    for (const g of [...new Set(views.map(v => v.group))]) {
+      const b = this.el('button', g); if (g === current) b.className = 'on';
+      b.onclick = () => { this.active = views.findIndex(v => v.group === g); this.draw(); }; nav.append(b);
+    }
     const help = this.el('a', '❓ Problem melden');
     help.href = 'https://github.com/niklask13/HomeForge/issues/new?template=problem.yml&version=' + encodeURIComponent('HomeForge ' + VERSION + ', Home Assistant ' + (this.h.config?.version || '?'));
     help.target = '_blank'; help.rel = 'noopener noreferrer'; nav.append(help);
+    const subnav = this.el('div'); subnav.className = 'sub';
+    views.forEach((v, i) => { if (v.group !== current) return; const b = this.el('button', v.title); if (i === this.active) b.className = 'on'; b.onclick = () => { this.active = i; this.draw(); }; subnav.append(b); });
+    if (subnav.children.length < 2) subnav.hidden = true;
     const main = this.el('div'); this.cards = [];
     for (const c of views[this.active].cards) {
       if (c.type === 'markdown') { const t = this.el('div', 'Noch nichts ausgewählt. Einstellungen → Geräte & Dienste → HomeForge → Konfigurieren.'); t.className = 'empty'; main.append(t); }
@@ -408,12 +509,13 @@ class HbPanel extends HTMLElement {
       }
       else { const card = document.createElement(c.type.slice(7)); card.setConfig(c); card.hass = this.h; main.append(card); this.cards.push(card); }
     }
-    root.append(style, nav, main); this.drawn = true;
+    root.append(style, nav, subnav, main); this.drawn = true;
   }
 }
 if (typeof customElements !== 'undefined' && !customElements.get('homeforge-panel')) {
   customElements.define('hb-board', HbBoard);
   customElements.define('hb-energy', HbEnergy);
+  customElements.define('hb-plant', HbPlant);
   customElements.define('homeforge-panel', HbPanel);
 }
 if (typeof module !== 'undefined') module.exports = { build, MODS, pack, sceneCalls, powerSensors };
