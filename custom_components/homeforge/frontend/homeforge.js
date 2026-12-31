@@ -1,6 +1,6 @@
-/* HomeForge 0.6 – Oberfläche für Home Assistant */
+/* HomeForge 0.7 – Oberfläche für Home Assistant */
 (() => {
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const MODS = {
   heating: { n: 'Heizraum', p: 'heizraum', i: 'mdi:heating-coil', re: /heiz|puffer|vorlauf|ruecklauf|rücklauf|warmwasser|kessel|boiler|w(ae|ä)rmepumpe|heat/i },
   laundry: { n: 'Waschraum', p: 'waschraum', i: 'mdi:washing-machine', re: /wasch|trockner|sp(ue|ü)l|washer|dryer|dishwash/i },
@@ -130,6 +130,12 @@ function powerSensors(h, ids) {
     for (const e of Object.values(h.entities)) if (e.device_id === dev && isPower(e.entity_id)) out.add(e.entity_id);
   }
   return [...out];
+}
+// Nächster Temperaturwert: eigene Schrittweite und Grenzen, nie außerhalb dessen, was das Gerät erlaubt
+function limitTemp(own, now, dir, min, max, step = 0.5) {
+  const num = x => x === '' || x == null || isNaN(x) ? null : Number(x);
+  const lo = Math.max(min ?? -Infinity, num(own?.min) ?? -Infinity), hi = Math.min(max ?? Infinity, num(own?.max) ?? Infinity);
+  return Math.min(hi, Math.max(lo, Math.round((now + dir * (num(own?.step) || step)) * 100) / 100));
 }
 function sceneCalls(actions) {
   return Object.entries(actions || {}).flatMap(([id, a]) => {
@@ -310,13 +316,14 @@ class HbBoard extends HTMLElement {
         const cb = this.el('div', null, 'cb'); row.append(cb);
         for (const [l, svc] of [['↑','open_cover'],['■','stop_cover'],['↓','close_cover']]) cb.append(this.btn(l, () => this.call(d, svc, t)));
       }
-      else if (d === 'climate' && s.attributes.temperature != null) for (const [l, x] of [['−',-0.5],['+',0.5]]) row.append(this.btn(l, b => this.act(b, () => this.call(d, 'set_temperature', { ...t, temperature: s.attributes.temperature + x }))));
+      else if (d === 'climate' && s.attributes.temperature != null) for (const [l, x] of [['−',-0.5],['+',0.5]]) row.append(this.btn(l, b => this.act(b, () => this.call(d, 'set_temperature', { ...t, temperature: limitTemp(this.all?._look?.heat, s.attributes.temperature, Math.sign(x), s.attributes.min_temp, s.attributes.max_temp) }))));
       else if (['number','input_number','water_heater'].includes(d)) {
         const a = s.attributes, water = d === 'water_heater', now = Number(water ? a.temperature : s.state);
         const step = water ? 0.5 : (/°/.test(a.unit_of_measurement || '') ? Math.max(a.step || 0.5, 0.5) : a.step || 1);
         const min = water ? a.min_temp : a.min, max = water ? a.max_temp : a.max;
         if (!isNaN(now)) for (const [l, dir] of [['−',-1],['+',1]]) row.append(this.btn(l, b => this.act(b, () => {
-          const v = Math.min(max ?? Infinity, Math.max(min ?? -Infinity, Math.round((now + dir * step) * 100) / 100));
+          const temp = water || /°/.test(a.unit_of_measurement || '');
+          const v = temp ? limitTemp(this.all?._look?.heat, now, dir, min, max, step) : Math.min(max ?? Infinity, Math.max(min ?? -Infinity, Math.round((now + dir * step) * 100) / 100));
           this.call(d, water ? 'set_temperature' : 'set_value', water ? { ...t, temperature: v } : { ...t, value: v });
         })));
       }
@@ -490,6 +497,34 @@ ${label(65, 40, 'Außen', v[0], 80)}${label(138, 122, 'Vorlauf', v[1], 68)}${lab
   }
 }
 
+const stateText = (h, id) => { const s = h.states[id]; if (!s) return '–'; if (id.startsWith('calendar.')) return [s.attributes.message, s.attributes.start_time && new Date(s.attributes.start_time.replace(' ', 'T')).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })].filter(Boolean).join(' · ') || '–'; return h.formatEntityState ? h.formatEntityState(s) : s.state + ' ' + (s.attributes.unit_of_measurement || ''); };
+const warnings = (h, list) => (list || []).filter(w => { const v = Number(h.states[w.e]?.state); return w.v !== '' && w.v != null && !isNaN(v) && (w.op === '<' ? v < Number(w.v) : v > Number(w.v)); });
+
+class HbToday extends HTMLElement {
+  setConfig(c) { this.c = c; this.sig = null; if (!this.shadowRoot) this.attachShadow({ mode: 'open' }); }
+  getCardSize() { return 6; }
+  set hass(h) {
+    const c = this.c.look, ids = ['goals', 'waste', 'net', 'warn'].flatMap(k => (c[k] || []).map(x => x.e));
+    const sig = ids.map(e => h.states[e]?.last_updated).join(); if (sig === this.sig) return; this.sig = sig;
+    const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+    const root = this.shadowRoot; root.textContent = '';
+    root.append(el('style', ':host{display:block;padding:10px;max-width:640px;margin:auto}section{background:var(--hf-tile,#1b2744);border-radius:18px;padding:12px;margin-bottom:10px}h3{margin:0 0 4px;font-size:16px}.r{display:flex;gap:8px;flex-wrap:wrap;padding:7px 0}.r span:first-child{flex:1}.bar{flex:1 0 100%;height:8px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden}.bar i{display:block;height:100%;background:var(--hf-acc,#ffc83d)}.w{background:#c0392b}'));
+    const card = (title, cls) => { const x = el('section', null, cls); x.append(el('h3', title)); root.append(x); return x; };
+    const line = (parent, name, value) => { const r = el('div', null, 'r'); r.append(el('span', name), el('b', value)); parent.append(r); return r; };
+    const name = x => x.n || h.states[x.e]?.attributes.friendly_name || x.e;
+    const bad = warnings(h, c.warn);
+    if (bad.length) { const x = card('Achtung', 'w'); for (const w of bad) line(x, name(w), stateText(h, w.e)); }
+    if (c.goals?.length) {
+      const x = card('Tagesziele');
+      for (const g of c.goals) {
+        const v = Number(h.states[g.e]?.state), z = Number(g.z), r = line(x, name(g), stateText(h, g.e) + (z ? ' von ' + String(z).replace('.', ',') : ''));
+        if (z > 0 && !isNaN(v)) { const bar = el('div', null, 'bar'), i = el('i'); i.style.width = Math.max(0, Math.min(100, v / z * 100)) + '%'; bar.append(i); r.append(bar); }
+      }
+    }
+    for (const [k, title] of [['waste', 'Müllabfuhr'], ['net', 'Netzwerk']]) if (c[k]?.length) { const x = card(title); for (const y of c[k]) line(x, name(y), stateText(h, y.e)); }
+  }
+}
+
 class HbPanel extends HTMLElement {
   set panel(p) { this.cfg = p.config; this.sig = null; this.draw(); }
   set narrow(n) { this._narrow = n; }
@@ -528,6 +563,8 @@ class HbPanel extends HTMLElement {
       const shown = input('checkbox', !o.hidden, x => { o.hidden = !x; }); shown.title = 'Anzeigen';
       line(views, v.title, name, shown);
     }
+    this.valueSettings(card, line, look);
+    this.pushSettings(card, line);
     const hint = this.el('p', 'Kacheln, Symbole und einzelne Schaltflächen änderst du auf jeder Seite unten rechts über „Anpassen“.'); page.append(hint);
     const foot = this.el('div'); foot.className = 'foot';
     const ok = this.el('button', 'Speichern'); ok.className = 'on'; ok.onclick = async () => { if (!(await this.saveLook(look))) hint.textContent = 'Speichern ging nicht. Ändern dürfen nur Administratoren.'; };
@@ -535,6 +572,111 @@ class HbPanel extends HTMLElement {
     foot.append(ok, no); page.append(foot); return page;
   }
   el(tag, text) { const e = document.createElement(tag); if (text != null) e.textContent = text; return e; }
+  button(text, fn) { const b = this.el('button', text); b.onclick = e => { e.preventDefault(); fn(b); }; return b; }
+  field(value, fn, placeholder, type = 'text') { const i = this.el('input'); i.type = type; i.value = value ?? ''; i.placeholder = placeholder || ''; i.oninput = () => fn(i.value.trim()); return i; }
+  choice(options, value, fn) {
+    const s = this.el('select'); for (const [v, text] of options) { const o = this.el('option', text); o.value = v; s.append(o); }
+    s.value = value ?? ''; s.onchange = () => fn(s.value); return s;
+  }
+  // Auswahl eines Geräts: tippen und aus den Vorschlägen wählen
+  picker(value, fn, domains) {
+    const id = 'l-' + (domains?.join('-') || 'alle');
+    if (!this.shadowRoot.getElementById(id)) {
+      const list = this.el('datalist'); list.id = id;
+      for (const e of Object.keys(this.h.states).sort()) if (!domains || domains.includes(e.split('.')[0])) { const o = this.el('option', this.h.states[e].attributes.friendly_name || e); o.value = e; list.append(o); }
+      this.shadowRoot.append(list);
+    }
+    const i = this.field(value, fn, 'Gerät suchen'); i.setAttribute('list', id); i.onchange = i.oninput; return i;
+  }
+  valueSettings(card, line, look) {
+    const lists = [
+      ['goals', 'Tagesziele', ['sensor', 'number', 'input_number'], x => [this.field(x.z, v => { x.z = v.replace(',', '.'); }, 'Ziel', 'text')]],
+      ['waste', 'Müllabfuhr', ['sensor', 'calendar'], () => []],
+      ['net', 'Netzwerk überwachen', ['binary_sensor', 'device_tracker', 'sensor', 'switch'], () => []],
+      ['warn', 'Grenzwerte (rote Warnung)', ['sensor', 'number', 'input_number'], x => [this.choice([['>', 'über'], ['<', 'unter']], x.op || '>', v => { x.op = v; }), this.field(x.v, v => { x.v = v.replace(',', '.'); }, 'Wert')]],
+    ];
+    for (const [key, title, domains, extra] of lists) {
+      look[key] = look[key] || [];
+      const c = card(title), rows = this.el('div');
+      const draw = () => {
+        rows.textContent = '';
+        look[key].forEach((x, i) => {
+          const r = this.el('div'); r.className = 'item';
+          r.append(this.field(x.n, v => { x.n = v; }, 'Name'), this.picker(x.e, v => { x.e = v; }, domains), ...extra(x), this.button('Entfernen', () => { look[key].splice(i, 1); draw(); }));
+          rows.append(r);
+        });
+      };
+      draw(); c.append(rows, this.button('+ Hinzufügen', () => { look[key].push({ n: '', e: '' }); draw(); }));
+    }
+    look.heat = look.heat || {};
+    const heat = card('Temperaturregler');
+    for (const [k, text, ph] of [['min', 'Niedrigste Temperatur', 'wie Gerät'], ['max', 'Höchste Temperatur', 'wie Gerät'], ['step', 'Schritt je Tippen', '0,5']])
+      line(heat, text, this.field(look.heat[k], v => { look.heat[k] = v.replace(',', '.'); }, ph));
+  }
+  // Push-Meldungen und Automationen wirken sofort, unabhängig von „Speichern“
+  pushSettings(card) {
+    const h = this.h;
+    const phones = Object.values(h.devices || {}).filter(d => d.identifiers?.some(i => i[0] === 'mobile_app')).map(d => [d.id, d.name_by_user || d.name]);
+    const fail = (where, e) => { where.textContent = 'Das hat nicht geklappt: ' + (e?.body?.message || e?.message || 'unbekannter Fehler'); };
+    const push = card('Neue Push-Meldung'), form = this.el('div'), note = this.el('p'); push.append(form, note);
+    const x = { kind: 'window', e: '', phone: phones[0]?.[0] || '', v: '' };
+    const draw = () => {
+      form.textContent = ''; const win = x.kind === 'window';
+      const r = this.el('div'); r.className = 'item';
+      r.append(this.choice([['window', 'Fenster zu lange offen'], ['done', 'Gerät fertig']], x.kind, v => { x.kind = v; x.e = ''; x.v = ''; draw(); }),
+        this.picker(x.e, v => { x.e = v; }, win ? ['binary_sensor'] : ['sensor']),
+        this.field(x.v, v => { x.v = v.replace(',', '.'); }, win ? 'nach Minuten (15)' : 'fertig unter Watt (5)'),
+        this.choice(phones, x.phone, v => { x.phone = v; }),
+        this.button('Anlegen', async () => {
+          if (!h.states[x.e] || !x.phone) { note.textContent = 'Bitte Gerät und Handy wählen.'; return; }
+          const name = h.states[x.e].attributes.friendly_name || x.e;
+          const input = win ? { window: x.e, minutes: Number(x.v) || 15, phone: x.phone } : { power: x.e, limit: Number(x.v) || 5, name, phone: x.phone };
+          try {
+            await h.callApi('POST', 'config/automation/config/homeforge_' + Date.now(), { alias: 'HomeForge: ' + name + (win ? ' offen' : ' fertig'), use_blueprint: { path: 'homeforge/' + (win ? 'fenster_offen.yaml' : 'geraet_fertig.yaml'), input } });
+            note.textContent = 'Angelegt. Sie erscheint gleich unten in der Liste.'; setTimeout(list, 1500);
+          } catch (e) { fail(note, e); }
+        }));
+      form.append(r);
+    };
+    if (phones.length) draw(); else form.append(this.el('p', 'Kein Handy mit der Home-Assistant-App gefunden.'));
+    const autos = card('Automationen'), rows = this.el('div'), msg = this.el('p'); let q = '';
+    autos.append(this.field('', v => { q = v.toLowerCase(); list(); }, 'Suchen'), rows, msg);
+    const list = () => {
+      rows.textContent = '';
+      const all = Object.keys(this.h.states).filter(e => e.startsWith('automation.')).map(e => this.h.states[e])
+        .map(s => ({ s, n: s.attributes.friendly_name || s.entity_id, own: String(s.attributes.id || '').startsWith('homeforge_') }))
+        .filter(a => a.n.toLowerCase().includes(q)).sort((a, b) => b.own - a.own || a.n.localeCompare(b.n));
+      for (const { s, n, own } of all) {
+        const r = this.el('div'); r.className = 'item';
+        const on = () => this.h.states[s.entity_id]?.state === 'on';
+        const b = this.button(on() ? 'An' : 'Aus', async () => {
+          const next = !on();
+          try { await h.callService('automation', next ? 'turn_on' : 'turn_off', { entity_id: s.entity_id }); b.textContent = next ? 'An' : 'Aus'; b.className = next ? 'on' : ''; } catch (e) { fail(msg, e); }
+        });
+        if (on()) b.className = 'on';
+        const t = this.el('span', n); r.append(t, b);
+        if (own) {
+          const path = 'config/automation/config/' + s.attributes.id;
+          if (phones.length) r.append(this.button('Empfänger', async btn => {
+            try {
+              const cfg = await h.callApi('GET', path);
+              btn.replaceWith(this.choice([['', 'Handy wählen'], ...phones], cfg.use_blueprint.input.phone, async v => {
+                if (!v) return; cfg.use_blueprint.input.phone = v;
+                try { await h.callApi('POST', path, cfg); msg.textContent = 'Empfänger geändert.'; } catch (e) { fail(msg, e); }
+              }));
+            } catch (e) { fail(msg, e); }
+          }));
+          r.append(this.button('Löschen', async btn => {
+            if (btn.textContent !== 'Wirklich löschen?') { btn.textContent = 'Wirklich löschen?'; return; }
+            try { await h.callApi('DELETE', path); r.remove(); } catch (e) { fail(msg, e); }
+          }));
+        }
+        rows.append(r);
+      }
+      if (!all.length) rows.append(this.el('p', 'Nichts gefunden.'));
+    };
+    list();
+  }
   draw() {
     if (!this.h || !this.cfg || !this.look) return;
     if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
@@ -542,8 +684,9 @@ class HbPanel extends HTMLElement {
     this.colors(look);
     let views = all.filter(v => !look.views?.[v.path]?.hidden).map(v => ({ ...v, title: look.views?.[v.path]?.name || v.title }));
     if (!views.length) views = all;
+    if (['goals', 'waste', 'net', 'warn'].some(k => look[k]?.length)) views.unshift({ title: 'Heute', group: 'Heute', path: 'heute', cards: [{ type: 'custom:hb-today', look }] });
     this.active = Math.min(this.active || 0, views.length - 1);
-    const style = this.el('style', ':host{display:block;min-height:100vh;background:#0b1120;color:#fff;font:14px var(--primary-font-family,sans-serif)}nav{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;background:#16213a;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}button{flex:none;border:0;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}button.on{background:var(--hf-acc,#0a84ff)}.set{padding:10px 10px 40px;max-width:640px;margin:auto}section{background:#1b2744;border-radius:18px;padding:12px;margin-bottom:10px}h3{margin:0 0 6px;font-size:16px}label{display:flex;gap:8px;align-items:center;padding:6px 0}label span{flex:1;min-width:0;overflow-wrap:anywhere}input{background:#2b3352;color:#fff;border:1px solid #555;border-radius:10px;padding:8px;font-size:16px;width:45%}input[type=color]{width:56px;height:38px;padding:2px}input[type=checkbox]{width:22px;height:22px}.foot{display:flex;gap:8px}a{flex:none;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;text-decoration:none;margin-left:auto}.sub{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 0}.sub[hidden]{display:none}.sub button{border-radius:18px;padding:7px 12px}model-viewer{display:block;width:100%;height:55vh}.empty{padding:20px}');
+    const style = this.el('style', ':host{display:block;min-height:100vh;background:#0b1120;color:#fff;font:14px var(--primary-font-family,sans-serif)}nav{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;background:#16213a;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}button{flex:none;border:0;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}button.on{background:var(--hf-acc,#0a84ff)}.set{padding:10px 10px 40px;max-width:640px;margin:auto}section{background:#1b2744;border-radius:18px;padding:12px;margin-bottom:10px}h3{margin:0 0 6px;font-size:16px}label{display:flex;gap:8px;align-items:center;padding:6px 0}label span{flex:1;min-width:0;overflow-wrap:anywhere}input{background:#2b3352;color:#fff;border:1px solid #555;border-radius:10px;padding:8px;font-size:16px;width:45%}input[type=color]{width:56px;height:38px;padding:2px}input[type=checkbox]{width:22px;height:22px}.foot{display:flex;gap:8px}.item{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-bottom:1px solid #333;padding:8px 0}.item input,.item select{flex:1 1 140px;width:auto;min-width:0}.item span{flex:1 1 140px;overflow-wrap:anywhere}select{background:#2b3352;color:#fff;border:1px solid #555;border-radius:10px;padding:8px;font-size:16px;max-width:100%}a{flex:none;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;text-decoration:none;margin-left:auto}.sub{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 0}.sub[hidden]{display:none}.sub button{border-radius:18px;padding:7px 12px}model-viewer{display:block;width:100%;height:55vh}.empty{padding:20px}');
     const nav = this.el('nav'), menu = this.el('button', '☰');
     menu.onclick = () => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true })); nav.append(menu);
     const current = views[this.active].group;
@@ -579,7 +722,8 @@ if (typeof customElements !== 'undefined' && !customElements.get('homeforge-pane
   customElements.define('hb-board', HbBoard);
   customElements.define('hb-energy', HbEnergy);
   customElements.define('hb-plant', HbPlant);
+  customElements.define('hb-today', HbToday);
   customElements.define('homeforge-panel', HbPanel);
 }
-if (typeof module !== 'undefined') module.exports = { build, MODS, pack, sceneCalls, powerSensors };
+if (typeof module !== 'undefined') module.exports = { build, MODS, pack, sceneCalls, powerSensors, limitTemp, warnings };
 })();
