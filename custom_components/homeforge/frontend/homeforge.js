@@ -1,6 +1,6 @@
-/* HomeForge 0.5 – Oberfläche für Home Assistant */
+/* HomeForge 0.6 – Oberfläche für Home Assistant */
 (() => {
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const MODS = {
   heating: { n: 'Heizraum', p: 'heizraum', i: 'mdi:heating-coil', re: /heiz|puffer|vorlauf|ruecklauf|rücklauf|warmwasser|kessel|boiler|w(ae|ä)rmepumpe|heat/i },
   laundry: { n: 'Waschraum', p: 'waschraum', i: 'mdi:washing-machine', re: /wasch|trockner|sp(ue|ü)l|washer|dryer|dishwash/i },
@@ -77,20 +77,20 @@ function build(config, h) {
 }
 
 const css = `ha-card{display:block;background:linear-gradient(160deg,#1b2744,#0f1729);color:#fff;border-radius:22px;border:1px solid rgba(255,255,255,.18);padding:14px}`;
-const boardCss = `:host{display:block;background:linear-gradient(160deg,#16213a,#0b1120);min-height:100vh;color:#fff;padding:10px 10px 90px;box-sizing:border-box;font:14px var(--primary-font-family,sans-serif)}
+const boardCss = `:host{display:block;background:var(--hf-bg,linear-gradient(160deg,#16213a,#0b1120));min-height:100vh;color:#fff;padding:10px 10px 90px;box-sizing:border-box;font:14px var(--primary-font-family,sans-serif)}
 .g{display:grid;grid-auto-rows:1px;column-gap:10px;align-items:start}
-.t{position:relative;background:linear-gradient(160deg,#1b2744,#121b30);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:12px;box-sizing:border-box;min-width:0}
+.t{position:relative;background:var(--hf-tile,linear-gradient(160deg,#1b2744,#121b30));border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:12px;box-sizing:border-box;min-width:0}
 .g.ed .t{min-height:170px;border:2px dashed #5aa9ff}
 .h{display:flex;gap:8px;align-items:center;font-weight:700}.pw{font-size:13px;margin-top:2px}.pw ha-icon{color:#3ddc97;--mdc-icon-size:15px}
 .it{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:rgba(255,255,255,.05);border-radius:14px;padding:10px;margin-top:8px}
 .n{flex:1;min-width:0;cursor:pointer;overflow-wrap:anywhere}.it .n{flex:1 1 70px}.it .cb{display:flex;gap:6px;margin-left:auto}.v{color:#8fbfff;font-size:13px}
 button{border:0;border-radius:10px;padding:8px 11px;background:rgba(255,255,255,.12);color:#fff;cursor:pointer;font-size:14px}
-button.on{background:#ffc83d;color:#111}input[type=range]{width:100%}
+button.on{background:var(--hf-acc,#ffc83d);color:#111}input[type=range]{width:100%}
 .it select{max-width:100%;padding:8px;border-radius:10px;border:0;background:#2b3352;color:#fff}
 .hd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;padding:14px 16px;border-radius:20px;background:linear-gradient(120deg,#2b3d6b,#1a2442);border:1px solid rgba(255,255,255,.16)}
 .hd .ti{flex:1;min-width:150px}.hd .ti b{display:block;font-size:20px}.chip{padding:5px 10px;border-radius:20px;background:rgba(255,255,255,.1);font-size:13px}
 .hd button{display:flex;gap:6px;align-items:center;border:1px solid rgba(255,255,255,.14);border-radius:14px;font-weight:600}
-.ib{width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;flex:none}.it.act .ib{background:rgba(255,200,61,.22);color:#ffc83d}
+.ib{width:38px;height:38px;border-radius:12px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;flex:none}.it.act .ib{background:color-mix(in srgb,var(--hf-acc,#ffc83d) 22%,transparent);color:var(--hf-acc,#ffc83d)}
 .bar2{flex:1 0 100%;height:8px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden}.bar2 i{display:block;height:100%;background:linear-gradient(90deg,#3b82f6,#7dd3fc)}
 .more{width:100%;margin-top:8px}.ck{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #333}.box .ck input{width:22px;height:22px;flex:none}
 .sc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.sc button{padding:14px 6px}
@@ -104,6 +104,7 @@ button.on{background:#ffc83d;color:#111}input[type=range]{width:100%}
 .red{background:#c0392b}.blue{background:#0a84ff}.green{background:#2f9e44}`;
 
 const STORE = 'homeforge';
+const COLORS = [['acc', 'Akzentfarbe', '#ffc83d'], ['bg', 'Hintergrund', '#0b1120'], ['tile', 'Kacheln', '#1b2744']];
 const FN = { light: 'Licht', switch: 'Schalter', cover: 'Rollladen', climate: 'Heizung', fan: 'Lüfter', sensor: 'Sensor', binary_sensor: 'Melder', scene: 'Szene', script: 'Skript', button: 'Taster', input_boolean: 'Umschalter', vacuum: 'Saugroboter', number: 'Zahl', select: 'Auswahl', input_number: 'Zahl', input_select: 'Auswahl', water_heater: 'Warmwasser' };
 const ICONS = { light: 'mdi:lightbulb', switch: 'mdi:power-socket-de', cover: 'mdi:window-shutter', climate: 'mdi:thermostat', fan: 'mdi:fan', sensor: 'mdi:gauge', binary_sensor: 'mdi:radiobox-marked', scene: 'mdi:palette', script: 'mdi:script-text', button: 'mdi:gesture-tap-button', input_boolean: 'mdi:toggle-switch', vacuum: 'mdi:robot-vacuum', number: 'mdi:tune', input_number: 'mdi:tune', select: 'mdi:form-select', input_select: 'mdi:form-select', water_heater: 'mdi:water-boiler' };
 const uid = () => 'k' + Math.random().toString(36).slice(2, 9);
@@ -302,7 +303,7 @@ class HbBoard extends HTMLElement {
     name.append(this.el('div', item.n || s.attributes.friendly_name || id), this.el('div', this.h.formatEntityState ? this.h.formatEntityState(s) : s.state + ' ' + (s.attributes.unit_of_measurement || ''), 'v'));
     name.onclick = () => this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: id }, bubbles: true, composed: true }));
     if (on || (d === 'cover' && s.state !== 'closed')) row.classList.add('act');
-    const box = this.el('div', null, 'ib'); box.append(this.icon(s.attributes.icon || ICONS[d] || 'mdi:shape')); row.append(box, name);
+    const box = this.el('div', null, 'ib'); const si = this.icon(item.i || s.attributes.icon || ICONS[d] || 'mdi:shape'); if (item.c) si.style.color = item.c; box.append(si); row.append(box, name);
     if (s.state !== 'unavailable') {
       if (['light','switch','fan','input_boolean'].includes(d)) row.append(this.btn(on ? 'An' : 'Aus', b => d === 'light' ? this.call(d, 'toggle', t) : this.act(b, () => this.call(d, 'toggle', t)), on ? 'on' : ''));
       else if (d === 'cover') {
@@ -377,7 +378,15 @@ class HbBoard extends HTMLElement {
       own.textContent = '';
       tile.items.forEach(item => {
         const r = line(item.n || h.states[item.e]?.attributes.friendly_name || item.e, item.e, 'Löschen', async () => { if (await this.ask('„' + (item.n || item.e) + '“ aus der Kachel löschen?')) { tile.items = tile.items.filter(x => x !== item); commit(); } });
-        r.append(this.btn('Name', () => { const n = this.dialog('Neuer Name'), i = this.el('input'); i.value = item.n || ''; n.box.append(i, this.btn('Speichern', () => { item.n = i.value.trim() || undefined; n.close(); commit(); }, 'blue'), this.btn('Abbrechen', n.close)); }));
+        r.append(this.btn('Aussehen', () => {
+          const n = this.dialog('Name, Symbol, Farbe'), i = this.el('input'), ic = this.el('input'), c = this.el('input'), own2 = this.el('label', null, 'ck'), use = this.el('input');
+          i.placeholder = 'Name'; i.value = item.n || ''; ic.placeholder = 'Symbol, z. B. mdi:lamp (leer = Standard)'; ic.value = item.i || '';
+          c.type = 'color'; c.value = item.c || '#ffc83d'; use.type = 'checkbox'; use.checked = !!item.c; c.oninput = () => { use.checked = true; };
+          own2.append(use, this.el('span', 'Eigene Symbolfarbe'));
+          n.box.append(i, ic, own2, c, this.btn('Speichern', () => {
+            item.n = i.value.trim() || undefined; item.i = /^mdi:[a-z0-9-]+$/.test(ic.value.trim()) ? ic.value.trim() : undefined; item.c = use.checked ? c.value : undefined; n.close(); commit();
+          }, 'blue'), this.btn('Abbrechen', n.close));
+        }));
         own.append(r);
       });
     };
@@ -484,20 +493,67 @@ ${label(65, 40, 'Außen', v[0], 80)}${label(138, 122, 'Vorlauf', v[1], 68)}${lab
 class HbPanel extends HTMLElement {
   set panel(p) { this.cfg = p.config; this.sig = null; this.draw(); }
   set narrow(n) { this._narrow = n; }
-  set hass(h) { this.h = h; if (!this.drawn) this.draw(); else for (const c of this.cards || []) c.hass = h; }
+  set hass(h) {
+    this.h = h;
+    if (!this.loading) { this.loading = true; h.callWS({ type: 'frontend/get_system_data', key: STORE }).then(r => r?.value || {}, () => ({})).then(all => { this.look = all._look || {}; this.draw(); }); return; }
+    if (!this.drawn) this.draw(); else for (const c of this.cards || []) c.hass = h;
+  }
+  colors(look) {
+    for (const [k] of COLORS) if (look[k]) this.style.setProperty('--hf-' + k, look[k]); else this.style.removeProperty('--hf-' + k);
+  }
+  async saveLook(look) {
+    try {
+      const all = (await this.h.callWS({ type: 'frontend/get_system_data', key: STORE }))?.value || {};
+      await this.h.callWS({ type: 'frontend/set_system_data', key: STORE, value: { ...all, _look: look } });
+    } catch (e) { return false; }
+    this.look = look; this.settings = false; this.draw(); return true;
+  }
+  settingsPage(all) {
+    const page = this.el('div'), look = clone(this.look || {}); page.className = 'set'; look.views ||= {}; look.groups ||= {};
+    const card = title => { const c = this.el('section'); c.append(this.el('h3', title)); page.append(c); return c; };
+    const line = (parent, text, ...fields) => { const l = this.el('label'); l.append(this.el('span', text), ...fields); parent.append(l); return l; };
+    const input = (type, value, fn) => { const i = this.el('input'); i.type = type; if (type === 'checkbox') i.checked = value; else i.value = value; i.oninput = () => fn(type === 'checkbox' ? i.checked : i.value.trim()); return i; };
+    const colors = card('Farben');
+    for (const [k, text, std] of COLORS) {
+      const pick = input('color', look[k] || std, v => { look[k] = v; this.colors(look); });
+      const reset = this.el('button', 'Standard'); reset.onclick = e => { e.preventDefault(); delete look[k]; pick.value = std; this.colors(look); };
+      line(colors, text, pick, reset);
+    }
+    const groups = card('Namen der Bereiche oben');
+    for (const g of [...new Set(all.map(v => v.group))]) { const i = input('text', look.groups[g] || '', v => { look.groups[g] = v; }); i.placeholder = g; line(groups, g, i); }
+    const views = card('Ansichten: Name und Sichtbarkeit');
+    for (const v of all) {
+      const o = look.views[v.path] ||= {};
+      const name = input('text', o.name || '', x => { o.name = x; }); name.placeholder = v.title;
+      const shown = input('checkbox', !o.hidden, x => { o.hidden = !x; }); shown.title = 'Anzeigen';
+      line(views, v.title, name, shown);
+    }
+    const hint = this.el('p', 'Kacheln, Symbole und einzelne Schaltflächen änderst du auf jeder Seite unten rechts über „Anpassen“.'); page.append(hint);
+    const foot = this.el('div'); foot.className = 'foot';
+    const ok = this.el('button', 'Speichern'); ok.className = 'on'; ok.onclick = async () => { if (!(await this.saveLook(look))) hint.textContent = 'Speichern ging nicht. Ändern dürfen nur Administratoren.'; };
+    const no = this.el('button', 'Abbrechen'); no.onclick = () => { this.settings = false; this.draw(); };
+    foot.append(ok, no); page.append(foot); return page;
+  }
   el(tag, text) { const e = document.createElement(tag); if (text != null) e.textContent = text; return e; }
   draw() {
-    if (!this.h || !this.cfg) return;
+    if (!this.h || !this.cfg || !this.look) return;
     if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
-    const root = this.shadowRoot, views = build(this.cfg, this.h).views; root.textContent = '';
+    const root = this.shadowRoot, all = build(this.cfg, this.h).views, look = this.look; root.textContent = '';
+    this.colors(look);
+    let views = all.filter(v => !look.views?.[v.path]?.hidden).map(v => ({ ...v, title: look.views?.[v.path]?.name || v.title }));
+    if (!views.length) views = all;
     this.active = Math.min(this.active || 0, views.length - 1);
-    const style = this.el('style', ':host{display:block;min-height:100vh;background:#0b1120;color:#fff;font:14px var(--primary-font-family,sans-serif)}nav{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;background:#16213a;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}button{flex:none;border:0;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}button.on{background:#0a84ff}a{flex:none;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;text-decoration:none;margin-left:auto}.sub{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 0}.sub[hidden]{display:none}.sub button{border-radius:18px;padding:7px 12px}model-viewer{display:block;width:100%;height:55vh}.empty{padding:20px}');
+    const style = this.el('style', ':host{display:block;min-height:100vh;background:#0b1120;color:#fff;font:14px var(--primary-font-family,sans-serif)}nav{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;background:#16213a;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}button{flex:none;border:0;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}button.on{background:var(--hf-acc,#0a84ff)}.set{padding:10px 10px 40px;max-width:640px;margin:auto}section{background:#1b2744;border-radius:18px;padding:12px;margin-bottom:10px}h3{margin:0 0 6px;font-size:16px}label{display:flex;gap:8px;align-items:center;padding:6px 0}label span{flex:1;min-width:0;overflow-wrap:anywhere}input{background:#2b3352;color:#fff;border:1px solid #555;border-radius:10px;padding:8px;font-size:16px;width:45%}input[type=color]{width:56px;height:38px;padding:2px}input[type=checkbox]{width:22px;height:22px}.foot{display:flex;gap:8px}a{flex:none;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;text-decoration:none;margin-left:auto}.sub{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 0}.sub[hidden]{display:none}.sub button{border-radius:18px;padding:7px 12px}model-viewer{display:block;width:100%;height:55vh}.empty{padding:20px}');
     const nav = this.el('nav'), menu = this.el('button', '☰');
     menu.onclick = () => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true })); nav.append(menu);
     const current = views[this.active].group;
     for (const g of [...new Set(views.map(v => v.group))]) {
-      const b = this.el('button', g); if (g === current) b.className = 'on';
-      b.onclick = () => { this.active = views.findIndex(v => v.group === g); this.draw(); }; nav.append(b);
+      const b = this.el('button', look.groups?.[g] || g); if (g === current && !this.settings) b.className = 'on';
+      b.onclick = () => { this.settings = false; this.active = views.findIndex(v => v.group === g); this.draw(); }; nav.append(b);
+    }
+    if (this.h.user?.is_admin) {
+      const b = this.el('button', '⚙ Einstellungen'); if (this.settings) b.className = 'on';
+      b.onclick = () => { this.settings = true; this.draw(); }; nav.append(b);
     }
     const help = this.el('a', '❓ Problem melden');
     help.href = 'https://github.com/niklask13/HomeForge/issues/new?template=problem.yml&version=' + encodeURIComponent('HomeForge ' + VERSION + ', Home Assistant ' + (this.h.config?.version || '?'));
@@ -506,7 +562,8 @@ class HbPanel extends HTMLElement {
     views.forEach((v, i) => { if (v.group !== current) return; const b = this.el('button', v.title); if (i === this.active) b.className = 'on'; b.onclick = () => { this.active = i; this.draw(); }; subnav.append(b); });
     if (subnav.children.length < 2) subnav.hidden = true;
     const main = this.el('div'); this.cards = [];
-    for (const c of views[this.active].cards) {
+    if (this.settings) { subnav.hidden = true; main.append(this.settingsPage(all)); }
+    for (const c of this.settings ? [] : views[this.active].cards) {
       if (c.type === 'markdown') { const t = this.el('div', 'Noch nichts ausgewählt. Einstellungen → Geräte & Dienste → HomeForge → Konfigurieren.'); t.className = 'empty'; main.append(t); }
       else if (c.type === 'picture') { const img = this.el('img'); img.src = c.image; img.style.cssText = 'display:block;width:100%;max-height:55vh;object-fit:contain'; main.append(img); }
       else if (c.type === 'model') {
