@@ -26,6 +26,16 @@
 |---|---|---|
 | ![Waschmaschinen und Trockner](docs/waschraum.jpg) | ![3D-Drucker mit Stromverbrauch pro Druck](docs/drucker.jpg) | ![Entkalkungsanlage](docs/entkalkung.jpg) |
 
+**Das 3D-Haus: auseinandergezogen und Stockwerk für Stockwerk**
+
+| Auseinandergezogen | Dachgeschoss | Obergeschoss |
+|---|---|---|
+| ![Alle Stockwerke übereinander](docs/haus3d-offen.jpg) | ![Dachgeschoss mit Bedienfeld](docs/haus3d-dg.jpg) | ![Obergeschoss mit Raumtemperaturen](docs/haus3d-og.jpg) |
+
+| Erdgeschoss | Keller |
+|---|---|
+| ![Erdgeschoss mit Räumen](docs/haus3d-eg.jpg) | ![Keller mit Räumen](docs/haus3d-kg.jpg) |
+
 **Das Haus im Wechsel der Jahreszeiten**
 ![Hausbild in Frühling, Sommer, Herbst, Winter, Weihnachten und Silvester](docs/jahreszeiten.jpg)
 
