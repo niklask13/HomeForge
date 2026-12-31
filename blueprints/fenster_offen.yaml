@@ -1,0 +1,19 @@
+blueprint:
+  name: Fenster offen (HomeForge)
+  domain: automation
+  input:
+    window: { name: Fensterkontakt, selector: { entity: { domain: binary_sensor } } }
+    minutes: { name: Nach Minuten, default: 15, selector: { number: { min: 1, max: 180 } } }
+    phone: { name: Push an, selector: { device: { integration: mobile_app } } }
+triggers:
+  - trigger: state
+    entity_id: !input window
+    to: "on"
+    for: { minutes: !input minutes }
+actions:
+  - domain: mobile_app
+    device_id: !input phone
+    type: notify
+    title: Fenster offen
+    message: "{{ trigger.to_state.name }} ist noch offen."
+mode: single
