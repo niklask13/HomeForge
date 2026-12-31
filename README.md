@@ -63,7 +63,7 @@ Danach steht **HomeForge** in der Seitenleiste. Falls nicht: Seite neu laden bzw
   - „Löschen“ fragt vorher nach.
   - „✓ Fertig“ speichert.
 - **Szenen:** „✎ Anpassen“ in der Szenen-Kachel. Zur Auswahl stehen Lichter, Schalter, Rollläden, Heizungen und Lüfter, die in den Kacheln liegen.
-- **Bestätigen:** Erscheint „Sicher?“, tippe ein zweites Mal. Auf den Geräteseiten ist das immer so, in den Räumen nur, wenn du es eingeschaltet hast. Helligkeit und Stopp reagieren sofort.
+- **Bestätigen:** Erscheint „Sicher?“, tippe ein zweites Mal. Auf den Geräteseiten ist das immer so, in den Räumen nur, wenn du es eingeschaltet hast. Lichter, Rollläden, Helligkeit und Stopp reagieren immer sofort.
 
 Anpassungen gelten für alle Benutzer. Wenn du eine Seite einmal angepasst hast, erscheinen neue Geräte dort nicht mehr automatisch. Füge sie über „Flächen + / −“ hinzu oder wähle „Standard“, das deine Kachel-Anpassungen verwirft.
 

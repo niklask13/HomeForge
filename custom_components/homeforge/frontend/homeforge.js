@@ -208,12 +208,15 @@ class HbBoard extends HTMLElement {
   }
   picked(id) { return this.data.pick[id] ?? !id.startsWith('switch.'); }
   group_do(button, kind, service) {
-    this.act(button.querySelector('span'), () => {
+    const all = this.group(kind).filter(id => this.picked(id));
+    const run = () => {
       for (const d of ['light', 'switch', 'cover']) {
-        const ids = this.group(kind).filter(id => id.startsWith(d + '.') && this.picked(id));
+        const ids = all.filter(id => id.startsWith(d + '.'));
         if (ids.length) this.call(d, service, { entity_id: ids });
       }
-    });
+    };
+    // Rückfrage nur, wenn auch Schalter mitschalten
+    if (all.some(id => id.startsWith('switch.'))) this.act(button.querySelector('span'), run); else run();
   }
   header() {
     const h = this.head; h.textContent = '';
@@ -301,10 +304,10 @@ class HbBoard extends HTMLElement {
     if (on || (d === 'cover' && s.state !== 'closed')) row.classList.add('act');
     const box = this.el('div', null, 'ib'); box.append(this.icon(s.attributes.icon || ICONS[d] || 'mdi:shape')); row.append(box, name);
     if (s.state !== 'unavailable') {
-      if (['light','switch','fan','input_boolean'].includes(d)) row.append(this.btn(on ? 'An' : 'Aus', b => this.act(b, () => this.call(d, 'toggle', t)), on ? 'on' : ''));
+      if (['light','switch','fan','input_boolean'].includes(d)) row.append(this.btn(on ? 'An' : 'Aus', b => d === 'light' ? this.call(d, 'toggle', t) : this.act(b, () => this.call(d, 'toggle', t)), on ? 'on' : ''));
       else if (d === 'cover') {
         const cb = this.el('div', null, 'cb'); row.append(cb);
-        for (const [l, svc] of [['↑','open_cover'],['■','stop_cover'],['↓','close_cover']]) cb.append(this.btn(l, b => svc === 'stop_cover' ? this.call(d, svc, t) : this.act(b, () => this.call(d, svc, t))));
+        for (const [l, svc] of [['↑','open_cover'],['■','stop_cover'],['↓','close_cover']]) cb.append(this.btn(l, () => this.call(d, svc, t)));
       }
       else if (d === 'climate' && s.attributes.temperature != null) for (const [l, x] of [['−',-0.5],['+',0.5]]) row.append(this.btn(l, b => this.act(b, () => this.call(d, 'set_temperature', { ...t, temperature: s.attributes.temperature + x }))));
       else if (['number','input_number','water_heater'].includes(d)) {
