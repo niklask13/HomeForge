@@ -16,6 +16,16 @@
 **Heizung**
 ![Heizraum mit Wärmepumpe, Speichern und Akku](docs/heizung.jpg)
 
+**Weitere Dashboards aus meinem Zuhause** (von Hand gebaut, nicht Teil von HomeForge)
+
+| Wohnung | 3D-Haus |
+|---|---|
+| ![Raumkacheln mit Licht und Rollläden](docs/wohnung.jpg) | ![3D-Modell des Hauses mit Stockwerken](docs/haus3d.jpg) |
+
+| Waschraum | 3D-Drucker | Entkalkung |
+|---|---|---|
+| ![Waschmaschinen und Trockner](docs/waschraum.jpg) | ![3D-Drucker mit Stromverbrauch pro Druck](docs/drucker.jpg) | ![Entkalkungsanlage](docs/entkalkung.jpg) |
+
 **Das Haus im Wechsel der Jahreszeiten**
 ![Hausbild in Frühling, Sommer, Herbst, Winter, Weihnachten und Silvester](docs/jahreszeiten.jpg)
 
