@@ -1,10 +1,161 @@
+"""Startkonfigurator von HomeForge (Einrichten und später ändern)."""
+
+from pathlib import Path
+import re
+import shutil
+
+import voluptuous as vol
+
 from homeassistant import config_entries
+from homeassistant.components.file_upload import process_uploaded_file
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import selector
+
+from .const import DOMAIN, ENERGY, MODULES
+
+IMAGE_TYPES = (".jpg", ".jpeg", ".png", ".webp")
 
 
-class HomeForgeFlow(config_entries.ConfigFlow, domain="homeforge"):
+def _suggest(hass: HomeAssistant, module: str) -> list[str]:
+    """Schlägt passende Geräte für einen Bereich vor."""
+    registry = er.async_get(hass)
+    pattern = MODULES[module][1]
+    hits = []
+    for state in hass.states.async_all():
+        entry = registry.async_get(state.entity_id)
+        if entry and (entry.hidden_by or entry.entity_category):
+            continue
+        if pattern is None:
+            if entry and entry.platform == module:
+                hits.append(state.entity_id)
+        elif re.search(pattern, state.entity_id, re.I) or re.search(pattern, state.name, re.I):
+            hits.append(state.entity_id)
+    return hits[:24]
+
+
+def _store_image(hass: HomeAssistant, file_id: str) -> str | None:
+    """Speichert das hochgeladene Foto und gibt seine Adresse zurück."""
+    with process_uploaded_file(hass, file_id) as path:
+        suffix = path.suffix.lower()
+        if suffix not in IMAGE_TYPES:
+            return None
+        folder = Path(hass.config.path(DOMAIN))
+        folder.mkdir(exist_ok=True)
+        name = f"haus-{file_id[:8]}{suffix}"
+        shutil.copyfile(path, folder / name)
+    return f"/homeforge_static/images/{name}"
+
+
+class _Wizard:
+    """Die gemeinsamen Schritte für Einrichten und Ändern."""
+
+    data: dict
+
+    def _schema(self, fields: dict) -> vol.Schema:
+        schema = {}
+        for key, (field, default) in fields.items():
+            value = self.data.get(key, default)
+            extra = {} if value is None else {"description": {"suggested_value": value}}
+            schema[vol.Optional(key, **extra)] = field
+        return vol.Schema(schema)
+
+    async def _start(self, step_id: str, user_input):
+        if user_input is not None:
+            self.data.update(user_input)
+            if self.data.get("rooms"):
+                return await self.async_step_rooms()
+            return await self.async_step_devices()
+        areas = [area.id for area in ar.async_get(self.hass).async_list_areas()]
+        fields = {
+            "rooms": (selector.BooleanSelector(), bool(areas)),
+            "energy": (selector.BooleanSelector(), False),
+        }
+        for key in MODULES:
+            fields[key] = (selector.BooleanSelector(), False)
+        return self.async_show_form(step_id=step_id, data_schema=self._schema(fields))
+
+    async def async_step_rooms(self, user_input=None):
+        if user_input is not None:
+            for key in ("areas", "hide"):
+                self.data[key] = user_input.get(key, [])
+            self.data.update(user_input)
+            return await self.async_step_devices()
+        areas = [area.id for area in ar.async_get(self.hass).async_list_areas()]
+        fields = {
+            "areas": (selector.AreaSelector(selector.AreaSelectorConfig(multiple=True)), areas),
+            "switches": (selector.BooleanSelector(), False),
+            "confirm": (selector.BooleanSelector(), False),
+            "hide": (selector.EntitySelector(selector.EntitySelectorConfig(multiple=True)), None),
+        }
+        return self.async_show_form(step_id="rooms", data_schema=self._schema(fields))
+
+    async def async_step_devices(self, user_input=None):
+        errors = {}
+        energy = self.data.get("energy")
+        modules = [key for key in MODULES if self.data.get(key)]
+        if user_input is not None:
+            upload = user_input.pop("house_upload", None)
+            if energy:
+                for key in ENERGY:
+                    self.data.pop(f"energy_{key}", None)
+                self.data.pop("flowcolor", None)
+            for key in modules:
+                self.data[f"{key}_entities"] = []
+            self.data.update(user_input)
+            if upload:
+                image = await self.hass.async_add_executor_job(_store_image, self.hass, upload)
+                if image:
+                    self.data["house_image"] = image
+                else:
+                    errors["base"] = "image_type"
+            if not errors:
+                return self._finish()
+
+        fields = {}
+        if energy:
+            for key in ENERGY:
+                config = selector.EntitySelectorConfig(domain="sensor")
+                fields[f"energy_{key}"] = (selector.EntitySelector(config), None)
+            fields["flowcolor"] = (selector.ColorRGBSelector(), [255, 200, 61])
+        for key in modules:
+            config = selector.EntitySelectorConfig(multiple=True)
+            fields[f"{key}_entities"] = (selector.EntitySelector(config), _suggest(self.hass, key))
+        if self.data.get("house"):
+            config = selector.FileSelectorConfig(accept="image/*")
+            fields["house_upload"] = (selector.FileSelector(config), None)
+        if not fields:
+            return self._finish()
+        return self.async_show_form(step_id="devices", data_schema=self._schema(fields), errors=errors)
+
+
+class HomeForgeFlow(_Wizard, config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
+    def __init__(self) -> None:
+        self.data = {}
+
     async def async_step_user(self, user_input=None):
-        if user_input is None:
-            return self.async_show_form(step_id="user")
-        return self.async_create_entry(title="HomeForge", data={})
+        return await self._start("user", user_input)
+
+    def _finish(self):
+        return self.async_create_entry(title="HomeForge", data={}, options=self.data)
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return HomeForgeOptionsFlow()
+
+
+class HomeForgeOptionsFlow(_Wizard, config_entries.OptionsFlow):
+    def __init__(self) -> None:
+        self.data = None
+
+    async def async_step_init(self, user_input=None):
+        if self.data is None:
+            self.data = dict(self.config_entry.options)
+        return await self._start("init", user_input)
+
+    def _finish(self):
+        return self.async_create_entry(data=self.data)

@@ -1,1 +1,119 @@
-{ "config": { "step": { "user": { "title": "HomeForge", "description": "Danach ein neues Dashboard anlegen und HomeForge wählen." } } } }
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HomeForge",
+        "description": "What should your dashboard contain?",
+        "data": {
+          "rooms": "Room tiles",
+          "energy": "Energy flow",
+          "heating": "Boiler room",
+          "heatpump": "Heat pump",
+          "laundry": "Laundry",
+          "water": "Water",
+          "miner": "Miner",
+          "printer": "3D printer",
+          "nas": "NAS",
+          "knx": "KNX",
+          "vacuum": "Vacuum",
+          "house": "House view"
+        }
+      },
+      "rooms": {
+        "title": "Rooms",
+        "data": {
+          "areas": "Which rooms?",
+          "switches": "Also show switches",
+          "confirm": "Confirm before changes",
+          "hide": "Hide these entities"
+        }
+      },
+      "devices": {
+        "title": "Assign entities",
+        "description": "Suggestions are pre-filled, please check.",
+        "data": {
+          "energy_pv": "Solar power",
+          "energy_house": "Home consumption",
+          "energy_grid": "Grid (positive = import)",
+          "energy_battery": "Battery (positive = charging)",
+          "energy_soc": "Battery level %",
+          "flowcolor": "Flow colour",
+          "house_upload": "Upload a photo of your house",
+          "heating_entities": "Boiler room: entities",
+          "heatpump_entities": "Heat pump: entities",
+          "laundry_entities": "Laundry: entities",
+          "water_entities": "Water: entities",
+          "miner_entities": "Miner: entities",
+          "printer_entities": "3D printer: entities",
+          "nas_entities": "NAS: entities",
+          "knx_entities": "KNX: entities",
+          "vacuum_entities": "Vacuum: entities",
+          "house_entities": "House view: entities"
+        }
+      }
+    },
+    "error": {
+      "image_type": "Please choose a JPG, PNG or WebP image."
+    },
+    "abort": {
+      "single_instance_allowed": "Already set up. Use \"Configure\"."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HomeForge",
+        "description": "What should your dashboard contain?",
+        "data": {
+          "rooms": "Room tiles",
+          "energy": "Energy flow",
+          "heating": "Boiler room",
+          "heatpump": "Heat pump",
+          "laundry": "Laundry",
+          "water": "Water",
+          "miner": "Miner",
+          "printer": "3D printer",
+          "nas": "NAS",
+          "knx": "KNX",
+          "vacuum": "Vacuum",
+          "house": "House view"
+        }
+      },
+      "rooms": {
+        "title": "Rooms",
+        "data": {
+          "areas": "Which rooms?",
+          "switches": "Also show switches",
+          "confirm": "Confirm before changes",
+          "hide": "Hide these entities"
+        }
+      },
+      "devices": {
+        "title": "Assign entities",
+        "description": "Suggestions are pre-filled, please check.",
+        "data": {
+          "energy_pv": "Solar power",
+          "energy_house": "Home consumption",
+          "energy_grid": "Grid (positive = import)",
+          "energy_battery": "Battery (positive = charging)",
+          "energy_soc": "Battery level %",
+          "flowcolor": "Flow colour",
+          "house_upload": "Upload a photo of your house",
+          "heating_entities": "Boiler room: entities",
+          "heatpump_entities": "Heat pump: entities",
+          "laundry_entities": "Laundry: entities",
+          "water_entities": "Water: entities",
+          "miner_entities": "Miner: entities",
+          "printer_entities": "3D printer: entities",
+          "nas_entities": "NAS: entities",
+          "knx_entities": "KNX: entities",
+          "vacuum_entities": "Vacuum: entities",
+          "house_entities": "House view: entities"
+        }
+      }
+    },
+    "error": {
+      "image_type": "Please choose a JPG, PNG or WebP image."
+    }
+  }
+}

@@ -1,1 +1,119 @@
-{ "config": { "step": { "user": { "title": "HomeForge", "description": "Danach ein neues Dashboard anlegen und HomeForge wählen." } } } }
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HomeForge",
+        "description": "Was soll dein Dashboard enthalten?",
+        "data": {
+          "rooms": "Raumkacheln",
+          "energy": "Energiefluss",
+          "heating": "Heizraum",
+          "heatpump": "Wärmepumpe",
+          "laundry": "Waschraum",
+          "water": "Wasser",
+          "miner": "Miner",
+          "printer": "3D-Drucker",
+          "nas": "NAS",
+          "knx": "KNX",
+          "vacuum": "Saugroboter",
+          "house": "Hausansicht"
+        }
+      },
+      "rooms": {
+        "title": "Räume",
+        "data": {
+          "areas": "Welche Räume?",
+          "switches": "Auch Schalter anzeigen",
+          "confirm": "Vor Änderungen bestätigen",
+          "hide": "Diese Geräte ausblenden"
+        }
+      },
+      "devices": {
+        "title": "Geräte zuordnen",
+        "description": "Vorschläge sind vorausgefüllt, bitte prüfen.",
+        "data": {
+          "energy_pv": "PV-Erzeugung",
+          "energy_house": "Hausverbrauch",
+          "energy_grid": "Netz (positiv = Bezug)",
+          "energy_battery": "Batterie (positiv = Laden)",
+          "energy_soc": "Akkustand in %",
+          "flowcolor": "Farbe des Energieflusses",
+          "house_upload": "Foto deines Hauses hochladen",
+          "heating_entities": "Heizraum: Geräte",
+          "heatpump_entities": "Wärmepumpe: Geräte",
+          "laundry_entities": "Waschraum: Geräte",
+          "water_entities": "Wasser: Geräte",
+          "miner_entities": "Miner: Geräte",
+          "printer_entities": "3D-Drucker: Geräte",
+          "nas_entities": "NAS: Geräte",
+          "knx_entities": "KNX: Geräte",
+          "vacuum_entities": "Saugroboter: Geräte",
+          "house_entities": "Hausansicht: Geräte"
+        }
+      }
+    },
+    "error": {
+      "image_type": "Bitte ein Bild als JPG, PNG oder WebP wählen."
+    },
+    "abort": {
+      "single_instance_allowed": "HomeForge ist schon eingerichtet. Ändern über \"Konfigurieren\"."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HomeForge",
+        "description": "Was soll dein Dashboard enthalten?",
+        "data": {
+          "rooms": "Raumkacheln",
+          "energy": "Energiefluss",
+          "heating": "Heizraum",
+          "heatpump": "Wärmepumpe",
+          "laundry": "Waschraum",
+          "water": "Wasser",
+          "miner": "Miner",
+          "printer": "3D-Drucker",
+          "nas": "NAS",
+          "knx": "KNX",
+          "vacuum": "Saugroboter",
+          "house": "Hausansicht"
+        }
+      },
+      "rooms": {
+        "title": "Räume",
+        "data": {
+          "areas": "Welche Räume?",
+          "switches": "Auch Schalter anzeigen",
+          "confirm": "Vor Änderungen bestätigen",
+          "hide": "Diese Geräte ausblenden"
+        }
+      },
+      "devices": {
+        "title": "Geräte zuordnen",
+        "description": "Vorschläge sind vorausgefüllt, bitte prüfen.",
+        "data": {
+          "energy_pv": "PV-Erzeugung",
+          "energy_house": "Hausverbrauch",
+          "energy_grid": "Netz (positiv = Bezug)",
+          "energy_battery": "Batterie (positiv = Laden)",
+          "energy_soc": "Akkustand in %",
+          "flowcolor": "Farbe des Energieflusses",
+          "house_upload": "Foto deines Hauses hochladen",
+          "heating_entities": "Heizraum: Geräte",
+          "heatpump_entities": "Wärmepumpe: Geräte",
+          "laundry_entities": "Waschraum: Geräte",
+          "water_entities": "Wasser: Geräte",
+          "miner_entities": "Miner: Geräte",
+          "printer_entities": "3D-Drucker: Geräte",
+          "nas_entities": "NAS: Geräte",
+          "knx_entities": "KNX: Geräte",
+          "vacuum_entities": "Saugroboter: Geräte",
+          "house_entities": "Hausansicht: Geräte"
+        }
+      }
+    },
+    "error": {
+      "image_type": "Bitte ein Bild als JPG, PNG oder WebP wählen."
+    }
+  }
+}

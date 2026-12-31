@@ -2,7 +2,7 @@
 
 **Dein Home-Assistant-Dashboard zum Zusammenklicken.** Du wählst, was du hast, und HomeForge baut daraus die Seiten. Ohne YAML-Programmierung, mit deinen Räumen und Geräten.
 
-> Testversion 0.2. Bitte erst ausprobieren, bevor du dich im Alltag darauf verlässt. Rückmeldungen sind willkommen.
+> Testversion 0.3. Bitte erst ausprobieren, bevor du dich im Alltag darauf verlässt. Rückmeldungen sind willkommen.
 
 ## Was er kann
 - **Raumkacheln** je Etage: Licht mit Helligkeit, Rollläden, Heizung, Lüfter, Temperatur
@@ -27,30 +27,16 @@
 
 Danach Home Assistant **neu starten**.
 
-### 2. Integration hinzufügen
-Einstellungen → Geräte & Dienste → **Integration hinzufügen** → „HomeForge“ → bestätigen. Anschließend die Seite im Browser neu laden.
+### 2. Einrichten
+Einstellungen → Geräte & Dienste → **Integration hinzufügen** → „HomeForge“. Der Konfigurator führt dich durch:
 
-### 3. Dashboard anlegen
-Einstellungen → Dashboards → Dashboard hinzufügen → **HomeForge**.
+1. **Was willst du haben?** Raumkacheln, Energiefluss, Heizraum, Waschraum usw. anhaken.
+2. **Welche Räume?** Außerdem: Schalter anzeigen, vor Änderungen bestätigen, Geräte ausblenden.
+3. **Welche Geräte?** Vorschläge sind vorausgefüllt. Für die Hausansicht lädst du dein Foto direkt dort hoch.
 
-Wird es dort nicht angezeigt: ein leeres Dashboard anlegen, öffnen → Bearbeiten → ⋮ → Raw-Konfigurationseditor, alles ersetzen durch:
+Danach steht **HomeForge** in der Seitenleiste. Falls nicht: Seite neu laden bzw. App schließen und öffnen. Dateien bearbeiten oder YAML schreiben musst du nicht.
 
-```yaml
-strategy:
-  type: custom:homeforge
-```
-
-### 4. Auswählen, was du hast
-Dashboard öffnen → Bearbeiten. Schalte die gewünschten Bereiche ein:
-
-| Auswahl | Was du einstellst |
-|---|---|
-| Raumkacheln | Welche Räume, ob Schalter erscheinen, ob Änderungen bestätigt werden, Geräte zum Ausblenden |
-| Energiefluss | Sensoren für PV, Haus, Netz, Batterie, Akkustand; Farbe |
-| Heizraum, Waschraum usw. | Die Geräte der Seite (es wird ein Vorschlag vorausgefüllt, bitte prüfen) |
-| Hausansicht | Geräte und die Adresse deines Fotos, z. B. `/local/haus.jpg` (Foto vorher nach `/config/www/` kopieren) |
-
-Beim Energiefluss gilt: **Netz positiv = Bezug**, **Batterie positiv = Laden**.
+**Später etwas ändern:** Einstellungen → Geräte & Dienste → HomeForge → **Konfigurieren**.
 
 ## Bedienen und anpassen
 - **Gerätedetails:** auf den Namen tippen.
@@ -66,23 +52,18 @@ Beim Energiefluss gilt: **Netz positiv = Bezug**, **Batterie positiv = Laden**.
 Anpassungen gelten für alle Benutzer. Wenn du eine Seite einmal angepasst hast, erscheinen neue Geräte dort nicht mehr automatisch. Füge sie über „Flächen + / −“ hinzu oder wähle „Standard“, das deine Kachel-Anpassungen verwirft.
 
 ## Benachrichtigungen (optional)
-1. Die Dateien aus `blueprints/` nach `/config/blueprints/automation/homeforge/` kopieren.
-2. Einstellungen → Automationen & Szenen → Blueprints.
-3. **Gerät fertig**: Leistungssensor, Schwelle und Handy wählen.
-4. **Fenster offen**: Kontakt, Wartezeit und Handy wählen.
-
-Dafür wird die Home-Assistant-App auf dem Handy benötigt.
+Zwei Vorlagen werden automatisch mitinstalliert: **Gerät fertig** und **Fenster offen**. Unter Einstellungen → Automationen & Szenen → Blueprints antippen, Sensor und Handy wählen, speichern. Dafür brauchst du die Home-Assistant-App auf dem Handy.
 
 ## Wenn etwas nicht klappt
 | Problem | Lösung |
 |---|---|
-| „HomeForge“ fehlt oder das Dashboard zeigt einen Fehler | Nach der Installation neu gestartet und die Integration hinzugefügt? Browser mit Strg + F5 neu laden, in der App App komplett schließen. |
+| HomeForge fehlt in der Seitenleiste | Nach dem Download neu gestartet und die Integration hinzugefügt? Browser mit Strg + F5 neu laden, die App komplett schließen. |
 | Ein Raum fehlt | Dem Raum sind keine passenden Geräte zugeordnet. |
 | Ein Schalter fehlt | „Auch Schalter anzeigen“ einschalten oder über „Flächen + / −“ hinzufügen. |
 | Speichern geht nicht | Nur Administratoren dürfen anpassen. |
 
 ## Entfernen
-Das Dashboard löschen, die Integration unter Geräte & Dienste entfernen, den Download in HACS (oder den Ordner) löschen und neu starten.
+Die Integration unter Geräte & Dienste entfernen, den Download in HACS löschen und neu starten.
 
 ## Noch nicht enthalten
 3D-Hausmodell, Türöffner und Heizungsregelungen.

@@ -1,4 +1,4 @@
-/* HomeForge 0.2 – Dashboard-Strategie für Home Assistant */
+/* HomeForge 0.3 – Oberfläche für Home Assistant */
 (() => {
 const MODS = {
   heating: { n: 'Heizraum', p: 'heizraum', i: 'mdi:heating-coil', re: /heiz|puffer|vorlauf|ruecklauf|rücklauf|warmwasser|kessel|boiler|w(ae|ä)rmepumpe|heat/i },
@@ -25,8 +25,6 @@ function roomEntities(h, area, cfg) {
     (want.includes(id.split('.')[0]) || (id.startsWith('sensor.') && h.states[id].attributes.device_class === 'temperature')))
     .sort((a, b) => want.indexOf(a.split('.')[0]) - want.indexOf(b.split('.')[0]));
 }
-const suggest = (h, m) => Object.keys(h.states).filter(id => DOMAINS.includes(id.split('.')[0]) && usable(h, id) &&
-  (m.platform ? h.entities?.[id]?.platform === m.platform : m.re.test(id) || m.re.test(h.states[id].attributes.friendly_name || ''))).slice(0, 24);
 
 const boardView = (title, path, icon, board, tiles, extra) => ({ title, path, icon, panel: true, cards: [{ type: 'custom:hb-board', board, tiles, ...extra }] });
 function build(config, h) {
@@ -51,7 +49,7 @@ function build(config, h) {
   return { views };
 }
 
-const css = `ha-card{background:linear-gradient(160deg,#1b2744,#0f1729);color:#fff;border-radius:22px;border:1px solid rgba(255,255,255,.18);padding:14px}`;
+const css = `ha-card{display:block;background:linear-gradient(160deg,#1b2744,#0f1729);color:#fff;border-radius:22px;border:1px solid rgba(255,255,255,.18);padding:14px}`;
 const boardCss = `:host{display:block;background:linear-gradient(160deg,#16213a,#0b1120);min-height:100vh;color:#fff;padding:10px 10px 90px;box-sizing:border-box;font:14px var(--primary-font-family,sans-serif)}
 .g{display:grid;grid-auto-rows:1px;column-gap:10px;align-items:start}
 .t{position:relative;background:linear-gradient(160deg,#1b2744,#121b30);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:12px;box-sizing:border-box;min-width:0}
@@ -354,53 +352,33 @@ ${node(180, 55, 'PV', f(v.pv))}${node(55, 180, 'Netz', f(v.grid))}${node(305, 18
   }
 }
 
-class HbEditor extends HTMLElement {
-  setConfig(c) { this.c = c; this.draw(); }
-  set hass(h) { const first = !this.h; this.h = h; if (first) this.draw(); else if (this.f) this.f.hass = h; }
-  schema() {
-    const c = this.c, ent = (name, extra) => ({ name, selector: { entity: { multiple: true, ...extra } } }), flag = name => ({ name, selector: { boolean: {} } });
-    const s = [flag('rooms')];
-    if (c.rooms) s.push({ name: 'areas', selector: { area: { multiple: true } } }, flag('switches'), flag('confirm'), ent('hide'));
-    s.push(flag('energy'));
-    if (c.energy) { for (const k of Object.keys(ENERGY)) s.push({ name: 'energy_' + k, selector: { entity: { domain: 'sensor' } } }); s.push({ name: 'flowcolor', selector: { color_rgb: {} } }); }
-    for (const k of Object.keys(MODS)) { s.push(flag(k)); if (c[k]) s.push(ent(k + '_entities')); if (k === 'house' && c.house) s.push({ name: 'house_image', selector: { text: {} } }); }
-    return s;
-  }
-  label(n) {
-    const fixed = { rooms: 'Raumkacheln erzeugen', areas: 'Welche Räume?', switches: 'Auch Schalter anzeigen', confirm: 'Vor jeder Änderung bestätigen', hide: 'Diese Geräte ausblenden', house_image: 'Adresse deines Hausfotos, z. B. /local/haus.jpg', energy: 'Energiefluss erzeugen', flowcolor: 'Farbe des Energieflusses' };
-    if (fixed[n]) return fixed[n];
-    if (n.startsWith('energy_')) return ENERGY[n.slice(7)];
-    const [k, sub] = n.split('_'); return sub ? MODS[k].n + ': Geräte' : MODS[k].n + ' erzeugen';
-  }
+class HbPanel extends HTMLElement {
+  set panel(p) { this.cfg = p.config; this.sig = null; this.draw(); }
+  set narrow(n) { this._narrow = n; }
+  set hass(h) { this.h = h; if (!this.drawn) this.draw(); else for (const c of this.cards || []) c.hass = h; }
+  el(tag, text) { const e = document.createElement(tag); if (text != null) e.textContent = text; return e; }
   draw() {
-    if (!this.h || !this.c) return;
-    if (!this.f) {
-      this.f = document.createElement('ha-form'); this.append(this.f);
-      this.f.addEventListener('value-changed', e => {
-        e.stopPropagation();
-        const next = { ...e.detail.value };
-        if (next.rooms && !this.c.rooms && !next.areas) next.areas = Object.keys(this.h.areas);
-        for (const [k, m] of Object.entries(MODS)) if (next[k] && !this.c[k] && !next[k + '_entities']) next[k + '_entities'] = suggest(this.h, m);
-        this.c = next; this.draw();
-        this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: next }, bubbles: true, composed: true }));
-      });
+    if (!this.h || !this.cfg) return;
+    if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
+    const root = this.shadowRoot, views = build(this.cfg, this.h).views; root.textContent = '';
+    this.active = Math.min(this.active || 0, views.length - 1);
+    const style = this.el('style', ':host{display:block;min-height:100vh;background:#0b1120;color:#fff;font:14px var(--primary-font-family,sans-serif)}nav{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;background:#16213a;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}button{flex:none;border:0;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}button.on{background:#0a84ff}.empty{padding:20px}');
+    const nav = this.el('nav'), menu = this.el('button', '☰');
+    menu.onclick = () => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true })); nav.append(menu);
+    views.forEach((v, i) => { const b = this.el('button', v.title); if (i === this.active) b.className = 'on'; b.onclick = () => { this.active = i; this.draw(); }; nav.append(b); });
+    const main = this.el('div'); this.cards = [];
+    for (const c of views[this.active].cards) {
+      if (c.type === 'markdown') { const t = this.el('div', 'Noch nichts ausgewählt. Einstellungen → Geräte & Dienste → HomeForge → Konfigurieren.'); t.className = 'empty'; main.append(t); }
+      else if (c.type === 'picture') { const img = this.el('img'); img.src = c.image; img.style.cssText = 'display:block;width:100%;max-height:55vh;object-fit:contain'; main.append(img); }
+      else { const card = document.createElement(c.type.slice(7)); card.setConfig(c); card.hass = this.h; main.append(card); this.cards.push(card); }
     }
-    this.f.hass = this.h; this.f.data = this.c; this.f.schema = this.schema(); this.f.computeLabel = s => this.label(s.name);
+    root.append(style, nav, main); this.drawn = true;
   }
 }
-
-class HbStrategy extends HTMLElement {
-  static async generate(config, hass) { return build(config, hass); }
-  static async getConfigElement() { return document.createElement('hb-editor'); }
-  static getStubConfig() { return {}; }
-}
-if (typeof customElements !== 'undefined' && !customElements.get('hb-board')) {
+if (typeof customElements !== 'undefined' && !customElements.get('homeforge-panel')) {
   customElements.define('hb-board', HbBoard);
   customElements.define('hb-energy', HbEnergy);
-  customElements.define('hb-editor', HbEditor);
-  customElements.define('ll-strategy-dashboard-homeforge', HbStrategy);
-  window.customStrategies = window.customStrategies || [];
-  window.customStrategies.push({ type: 'homeforge', strategyType: 'dashboard', name: 'HomeForge', description: 'Dashboards aus deinen Räumen und Geräten zusammenstellen' });
+  customElements.define('homeforge-panel', HbPanel);
 }
-if (typeof module !== 'undefined') module.exports = { build, suggest, MODS, pack, sceneCalls, powerSensors };
+if (typeof module !== 'undefined') module.exports = { build, MODS, pack, sceneCalls, powerSensors };
 })();
