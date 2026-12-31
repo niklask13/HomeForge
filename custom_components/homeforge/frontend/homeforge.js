@@ -1,5 +1,6 @@
-/* HomeForge 0.3 – Oberfläche für Home Assistant */
+/* HomeForge 0.4 – Oberfläche für Home Assistant */
 (() => {
+const VERSION = '0.4.0';
 const MODS = {
   heating: { n: 'Heizraum', p: 'heizraum', i: 'mdi:heating-coil', re: /heiz|puffer|vorlauf|ruecklauf|rücklauf|warmwasser|kessel|boiler|w(ae|ä)rmepumpe|heat/i },
   laundry: { n: 'Waschraum', p: 'waschraum', i: 'mdi:washing-machine', re: /wasch|trockner|sp(ue|ü)l|washer|dryer|dishwash/i },
@@ -13,7 +14,7 @@ const MODS = {
   nas:     { n: 'NAS', p: 'nas', i: 'mdi:nas', re: /\bnas\b|nas_|diskstation|synology|ugreen|qnap/i },
 };
 const ENERGY = { pv: 'PV-Erzeugung', house: 'Hausverbrauch', grid: 'Netz (+ Bezug)', battery: 'Batterie (+ Laden)', soc: 'Akkustand %' };
-const DOMAINS = ['light','switch','cover','climate','fan','sensor','binary_sensor','scene','script','button','input_boolean','vacuum','number','select'];
+const DOMAINS = ['light','switch','cover','climate','fan','sensor','binary_sensor','scene','script','button','input_boolean','vacuum','number','select','input_number','input_select','water_heater'];
 
 const areaOf = (h, id) => { const e = h.entities?.[id]; return e?.area_id || h.devices?.[e?.device_id]?.area_id || null; };
 const usable = (h, id) => { const e = h.entities?.[id]; return !e?.hidden && !e?.entity_category; };
@@ -41,8 +42,15 @@ function build(config, h) {
   for (const [k, m] of Object.entries(MODS)) {
     if (!config[k]) continue;
     const items = (config[k + '_entities'] || []).filter(id => h.states[id]);
-    const view = boardView(m.n, m.p, m.i, m.p, [{ id: k, title: m.n, icon: m.i, items }], { confirm: true });
-    if (k === 'house' && config.house_image) { view.panel = false; view.cards.unshift({ type: 'picture', image: config.house_image }); }
+    const tiles = [{ id: k, title: m.n, icon: m.i, items }];
+    if (k === 'heatpump') {
+      const control = (config.heatpump_control || []).filter(id => h.states[id]);
+      if (control.length) { tiles[0].items = items.filter(id => !control.includes(id)); tiles[0].title = 'Werte'; tiles.unshift({ id: 'regelung', title: 'Regelung', icon: 'mdi:tune', items: control }); }
+    }
+    const view = boardView(m.n, m.p, m.i, m.p, tiles, { confirm: true });
+    if (k === 'house' && config.house_image) view.cards.unshift({ type: 'picture', image: config.house_image });
+    if (k === 'house' && config.house_model) view.cards.unshift({ type: 'model', src: config.house_model });
+    if (view.cards.length > 1) view.panel = false;
     views.push(view);
   }
   if (!views.length) views.push({ title: 'Start', cards: [{ type: 'markdown', content: 'Noch nichts ausgewählt. Öffne **Dashboard bearbeiten** und wähle deine Bereiche.' }] });
@@ -59,6 +67,7 @@ const boardCss = `:host{display:block;background:linear-gradient(160deg,#16213a,
 .n{flex:1;min-width:0;cursor:pointer;overflow-wrap:anywhere}.v{color:#8fbfff;font-size:13px}
 button{border:0;border-radius:10px;padding:8px 11px;background:rgba(255,255,255,.12);color:#fff;cursor:pointer;font-size:14px}
 button.on{background:#ffc83d;color:#111}input[type=range]{width:100%}
+.it select{max-width:100%;padding:8px;border-radius:10px;border:0;background:#2b3352;color:#fff}
 .sc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.sc button{padding:14px 6px}
 .o{position:absolute;inset:0;background:rgba(10,18,32,.82);border-radius:inherit;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:safe center;overflow:auto;z-index:2}
 .z{touch-action:none;cursor:grab;background:#0a84ff;user-select:none;-webkit-user-select:none}
@@ -70,7 +79,7 @@ button.on{background:#ffc83d;color:#111}input[type=range]{width:100%}
 .red{background:#c0392b}.blue{background:#0a84ff}.green{background:#2f9e44}`;
 
 const STORE = 'homeforge';
-const FN = { light: 'Licht', switch: 'Schalter', cover: 'Rollladen', climate: 'Heizung', fan: 'Lüfter', sensor: 'Sensor', binary_sensor: 'Melder', scene: 'Szene', script: 'Skript', button: 'Taster', input_boolean: 'Umschalter', vacuum: 'Saugroboter', number: 'Zahl', select: 'Auswahl' };
+const FN = { light: 'Licht', switch: 'Schalter', cover: 'Rollladen', climate: 'Heizung', fan: 'Lüfter', sensor: 'Sensor', binary_sensor: 'Melder', scene: 'Szene', script: 'Skript', button: 'Taster', input_boolean: 'Umschalter', vacuum: 'Saugroboter', number: 'Zahl', select: 'Auswahl', input_number: 'Zahl', input_select: 'Auswahl', water_heater: 'Warmwasser' };
 const uid = () => 'k' + Math.random().toString(36).slice(2, 9);
 const clone = x => JSON.parse(JSON.stringify(x));
 function normalize(tiles) { return tiles.map(t => ({ id: t.id || uid(), title: t.title, icon: t.icon || 'mdi:home', color: t.color || '#ffffff', w: t.w || 1, x: t.x ?? null, items: (t.items || []).map(i => typeof i === 'string' ? { e: i } : i) })); }
@@ -229,6 +238,26 @@ class HbBoard extends HTMLElement {
       if (['light','switch','fan','input_boolean'].includes(d)) row.append(this.btn(on ? 'An' : 'Aus', b => this.act(b, () => this.call(d, 'toggle', t)), on ? 'on' : ''));
       else if (d === 'cover') for (const [l, svc] of [['↑','open_cover'],['■','stop_cover'],['↓','close_cover']]) row.append(this.btn(l, b => svc === 'stop_cover' ? this.call(d, svc, t) : this.act(b, () => this.call(d, svc, t))));
       else if (d === 'climate' && s.attributes.temperature != null) for (const [l, x] of [['−',-0.5],['+',0.5]]) row.append(this.btn(l, b => this.act(b, () => this.call(d, 'set_temperature', { ...t, temperature: s.attributes.temperature + x }))));
+      else if (['number','input_number','water_heater'].includes(d)) {
+        const a = s.attributes, water = d === 'water_heater', now = Number(water ? a.temperature : s.state);
+        const step = water ? 0.5 : (/°/.test(a.unit_of_measurement || '') ? Math.max(a.step || 0.5, 0.5) : a.step || 1);
+        const min = water ? a.min_temp : a.min, max = water ? a.max_temp : a.max;
+        if (!isNaN(now)) for (const [l, dir] of [['−',-1],['+',1]]) row.append(this.btn(l, b => this.act(b, () => {
+          const v = Math.min(max ?? Infinity, Math.max(min ?? -Infinity, Math.round((now + dir * step) * 100) / 100));
+          this.call(d, water ? 'set_temperature' : 'set_value', water ? { ...t, temperature: v } : { ...t, value: v });
+        })));
+      }
+      else if (d === 'select' || d === 'input_select') {
+        const pick = this.el('select');
+        for (const o of s.attributes.options || []) { const x = this.el('option', o); x.value = o; pick.append(x); }
+        pick.value = s.state;
+        pick.onchange = async () => {
+          const v = pick.value; pick.value = s.state; this.busy = true;
+          if (!this.c.confirm || await this.ask('Wirklich auf „' + v + '“ stellen?', 'Ändern')) this.call(d, 'select_option', { ...t, option: v });
+          this.busy = false;
+        };
+        row.append(pick);
+      }
       else if (d === 'scene' || d === 'script') row.append(this.btn('Start', b => this.act(b, () => this.call(d, 'turn_on', t))));
       else if (d === 'button') row.append(this.btn('Drücken', b => this.act(b, () => this.call(d, 'press', t))));
       if (d === 'light' && on && s.attributes.brightness != null) {
@@ -362,14 +391,21 @@ class HbPanel extends HTMLElement {
     if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
     const root = this.shadowRoot, views = build(this.cfg, this.h).views; root.textContent = '';
     this.active = Math.min(this.active || 0, views.length - 1);
-    const style = this.el('style', ':host{display:block;min-height:100vh;background:#0b1120;color:#fff;font:14px var(--primary-font-family,sans-serif)}nav{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;background:#16213a;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}button{flex:none;border:0;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}button.on{background:#0a84ff}.empty{padding:20px}');
+    const style = this.el('style', ':host{display:block;min-height:100vh;background:#0b1120;color:#fff;font:14px var(--primary-font-family,sans-serif)}nav{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;background:#16213a;padding:calc(8px + env(safe-area-inset-top)) 8px 8px}button{flex:none;border:0;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}button.on{background:#0a84ff}a{flex:none;border-radius:10px;padding:9px 13px;background:rgba(255,255,255,.1);color:#fff;text-decoration:none;margin-left:auto}model-viewer{display:block;width:100%;height:55vh}.empty{padding:20px}');
     const nav = this.el('nav'), menu = this.el('button', '☰');
     menu.onclick = () => this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true })); nav.append(menu);
     views.forEach((v, i) => { const b = this.el('button', v.title); if (i === this.active) b.className = 'on'; b.onclick = () => { this.active = i; this.draw(); }; nav.append(b); });
+    const help = this.el('a', '❓ Problem melden');
+    help.href = 'https://github.com/niklask13/HomeForge/issues/new?template=problem.yml&version=' + encodeURIComponent('HomeForge ' + VERSION + ', Home Assistant ' + (this.h.config?.version || '?'));
+    help.target = '_blank'; help.rel = 'noopener noreferrer'; nav.append(help);
     const main = this.el('div'); this.cards = [];
     for (const c of views[this.active].cards) {
       if (c.type === 'markdown') { const t = this.el('div', 'Noch nichts ausgewählt. Einstellungen → Geräte & Dienste → HomeForge → Konfigurieren.'); t.className = 'empty'; main.append(t); }
       else if (c.type === 'picture') { const img = this.el('img'); img.src = c.image; img.style.cssText = 'display:block;width:100%;max-height:55vh;object-fit:contain'; main.append(img); }
+      else if (c.type === 'model') {
+        if (!document.querySelector('script[data-homeforge-3d]')) { const sc = this.el('script'); sc.type = 'module'; sc.dataset.homeforge3d = ''; sc.src = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js'; document.head.append(sc); }
+        const mv = this.el('model-viewer'); mv.setAttribute('src', c.src); mv.setAttribute('camera-controls', ''); mv.setAttribute('touch-action', 'pan-y'); mv.setAttribute('alt', '3D-Modell des Hauses'); main.append(mv);
+      }
       else { const card = document.createElement(c.type.slice(7)); card.setConfig(c); card.hass = this.h; main.append(card); this.cards.push(card); }
     }
     root.append(style, nav, main); this.drawn = true;

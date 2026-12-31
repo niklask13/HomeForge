@@ -1,7 +1,7 @@
 """Konstanten von HomeForge."""
 
 DOMAIN = "homeforge"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 # Bereich -> (Name, Suchmuster für Vorschläge)
 MODULES = {

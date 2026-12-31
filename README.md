@@ -2,12 +2,13 @@
 
 **Dein Home-Assistant-Dashboard zum Zusammenklicken.** Du wählst, was du hast, und HomeForge baut daraus die Seiten. Ohne YAML-Programmierung, mit deinen Räumen und Geräten.
 
-> Testversion 0.3. Bitte erst ausprobieren, bevor du dich im Alltag darauf verlässt. Rückmeldungen sind willkommen.
+> Testversion 0.4. Bitte erst ausprobieren, bevor du dich im Alltag darauf verlässt. Rückmeldungen sind willkommen.
 
 ## Was er kann
 - **Raumkacheln** je Etage: Licht mit Helligkeit, Rollläden, Heizung, Lüfter, Temperatur
 - **Energiefluss**: PV, Netz, Akku und Haus mit bewegten Linien
-- **Weitere Seiten**, nur wenn ausgewählt: Heizraum, Wärmepumpe, Waschraum, Wasser, Miner, 3D-Drucker, NAS, KNX, Saugroboter, Hausansicht mit eigenem Foto
+- **Weitere Seiten**, nur wenn ausgewählt: Heizraum, Wärmepumpe, Waschraum, Wasser, Miner, 3D-Drucker, NAS, KNX, Saugroboter, Hausansicht mit eigenem Foto oder 3D-Modell
+- **Heizungsregelung** auf der Wärmepumpen-Seite: Raum-Soll, Warmwasser-Soll, Betriebsart, immer mit Rückfrage
 - **Selbst anpassen**: Kacheln verschieben, anlegen, umbenennen, löschen
 - **Szenen** auf den Raumseiten
 - **Leistung pro Kachel**, wenn passende Sensoren vorhanden sind
@@ -32,7 +33,7 @@ Einstellungen → Geräte & Dienste → **Integration hinzufügen** → „HomeF
 
 1. **Was willst du haben?** Raumkacheln, Energiefluss, Heizraum, Waschraum usw. anhaken.
 2. **Welche Räume?** Außerdem: Schalter anzeigen, vor Änderungen bestätigen, Geräte ausblenden.
-3. **Welche Geräte?** Vorschläge sind vorausgefüllt. Für die Hausansicht lädst du dein Foto direkt dort hoch.
+3. **Welche Geräte?** Vorschläge sind vorausgefüllt. Für die Hausansicht lädst du Foto oder 3D-Modell direkt dort hoch.
 
 Danach steht **HomeForge** in der Seitenleiste. Falls nicht: Seite neu laden bzw. App schließen und öffnen. Dateien bearbeiten oder YAML schreiben musst du nicht.
 
@@ -51,6 +52,19 @@ Danach steht **HomeForge** in der Seitenleiste. Falls nicht: Seite neu laden bzw
 
 Anpassungen gelten für alle Benutzer. Wenn du eine Seite einmal angepasst hast, erscheinen neue Geräte dort nicht mehr automatisch. Füge sie über „Flächen + / −“ hinzu oder wähle „Standard“, das deine Kachel-Anpassungen verwirft.
 
+## Dein Haus in 3D
+1. Fotografiere dein Haus von mehreren Seiten. Hausnummer, Kennzeichen und Personen bitte nicht mit aufnehmen.
+2. Gib die Fotos in Claude und schreibe zum Beispiel: „Erstelle aus diesen Fotos ein einfaches 3D-Modell meines Hauses als .glb-Datei.“ Ein paar Maße (Breite, Tiefe, Höhe) helfen.
+3. Lade die .glb-Datei im Konfigurator bei „Hausansicht“ hoch.
+
+Das Modell ist eine Annäherung, kein Aufmaß. Zum Anzeigen wird der Betrachter „model-viewer“ aus dem Internet (cdn.jsdelivr.net) geladen. Foto und Modell sind unter ihrem langen Zufallsnamen ohne Anmeldung abrufbar.
+
+## Heizungsregelung
+Wähle bei „Wärmepumpe“ die Regler aus (Zahl, Auswahl, Thermostat oder Warmwasser). Vorbild ist die Regelung einer Ochsner-Wärmepumpe. Andere Anlagen gehen, wenn Home Assistant solche Regler anbietet. Ändere nur Werte, deren Wirkung du kennst. Sicherheitsfunktionen wie den Legionellenschutz besser nicht auswählen.
+
+## Problem melden
+Oben rechts in HomeForge auf **❓ Problem melden** tippen (GitHub-Konto nötig). Meldungen sind öffentlich: keine Adressen, Passwörter oder Token hineinschreiben.
+
 ## Benachrichtigungen (optional)
 Zwei Vorlagen werden automatisch mitinstalliert: **Gerät fertig** und **Fenster offen**. Unter Einstellungen → Automationen & Szenen → Blueprints antippen, Sensor und Handy wählen, speichern. Dafür brauchst du die Home-Assistant-App auf dem Handy.
 
@@ -66,4 +80,4 @@ Zwei Vorlagen werden automatisch mitinstalliert: **Gerät fertig** und **Fenster
 Die Integration unter Geräte & Dienste entfernen, den Download in HACS löschen und neu starten.
 
 ## Noch nicht enthalten
-3D-Hausmodell, Türöffner und Heizungsregelungen.
+Türöffner und Zeitprogramme der Heizung.

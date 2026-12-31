@@ -35,15 +35,18 @@ def _suggest(hass: HomeAssistant, module: str) -> list[str]:
     return hits[:24]
 
 
-def _store_image(hass: HomeAssistant, file_id: str) -> str | None:
-    """Speichert das hochgeladene Foto und gibt seine Adresse zurück."""
+CONTROL_DOMAINS = ["number", "input_number", "select", "input_select", "climate", "water_heater"]
+
+
+def _store_file(hass: HomeAssistant, file_id: str, types: tuple[str, ...]) -> str | None:
+    """Speichert die hochgeladene Datei und gibt ihre Adresse zurück."""
     with process_uploaded_file(hass, file_id) as path:
         suffix = path.suffix.lower()
-        if suffix not in IMAGE_TYPES:
+        if suffix not in types:
             return None
         folder = Path(hass.config.path(DOMAIN))
         folder.mkdir(exist_ok=True)
-        name = f"haus-{file_id[:8]}{suffix}"
+        name = f"haus-{file_id}{suffix}"
         shutil.copyfile(path, folder / name)
     return f"/homeforge_static/images/{name}"
 
@@ -96,20 +99,32 @@ class _Wizard:
         energy = self.data.get("energy")
         modules = [key for key in MODULES if self.data.get(key)]
         if user_input is not None:
-            upload = user_input.pop("house_upload", None)
+            uploads = (
+                ("house_upload", "house_image", IMAGE_TYPES, "image_type"),
+                ("house_model_upload", "house_model", (".glb",), "model_type"),
+            )
+            files = {field: user_input.pop(field, None) for field, *_ in uploads}
+            if user_input.pop("house_clear", False):
+                self.data.pop("house_image", None)
+                self.data.pop("house_model", None)
             if energy:
                 for key in ENERGY:
                     self.data.pop(f"energy_{key}", None)
                 self.data.pop("flowcolor", None)
             for key in modules:
                 self.data[f"{key}_entities"] = []
+            if "heatpump" in modules:
+                self.data["heatpump_control"] = []
             self.data.update(user_input)
-            if upload:
-                image = await self.hass.async_add_executor_job(_store_image, self.hass, upload)
-                if image:
-                    self.data["house_image"] = image
-                else:
-                    errors["base"] = "image_type"
+            for field, target, types, error in uploads:
+                if files[field]:
+                    address = await self.hass.async_add_executor_job(
+                        _store_file, self.hass, files[field], types
+                    )
+                    if address:
+                        self.data[target] = address
+                    else:
+                        errors["base"] = error
             if not errors:
                 return self._finish()
 
@@ -119,12 +134,20 @@ class _Wizard:
                 config = selector.EntitySelectorConfig(domain="sensor")
                 fields[f"energy_{key}"] = (selector.EntitySelector(config), None)
             fields["flowcolor"] = (selector.ColorRGBSelector(), [255, 200, 61])
+        if "heatpump" in modules:
+            config = selector.EntitySelectorConfig(multiple=True, domain=CONTROL_DOMAINS)
+            suggested = [e for e in _suggest(self.hass, "heatpump") if e.split(".")[0] in CONTROL_DOMAINS]
+            fields["heatpump_control"] = (selector.EntitySelector(config), suggested)
         for key in modules:
             config = selector.EntitySelectorConfig(multiple=True)
             fields[f"{key}_entities"] = (selector.EntitySelector(config), _suggest(self.hass, key))
         if self.data.get("house"):
             config = selector.FileSelectorConfig(accept="image/*")
             fields["house_upload"] = (selector.FileSelector(config), None)
+            config = selector.FileSelectorConfig(accept=".glb")
+            fields["house_model_upload"] = (selector.FileSelector(config), None)
+            if self.data.get("house_image") or self.data.get("house_model"):
+                fields["house_clear"] = (selector.BooleanSelector(), False)
         if not fields:
             return self._finish()
         return self.async_show_form(step_id="devices", data_schema=self._schema(fields), errors=errors)

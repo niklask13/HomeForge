@@ -1,0 +1,22 @@
+name: Problem oder Wunsch
+description: Etwas klappt nicht oder fehlt
+title: "[Problem] "
+body:
+  - type: markdown
+    attributes:
+      value: "Diese Meldung ist öffentlich. Bitte keine Adressen, Passwörter, Token oder Fotos mit persönlichen Angaben."
+  - type: textarea
+    id: problem
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du getan, was hast du erwartet, was kam stattdessen?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versionen
+  - type: input
+    id: device
+    attributes:
+      label: Gerät (Handy, Tablet, PC)
