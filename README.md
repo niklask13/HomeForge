@@ -26,6 +26,10 @@
 |---|---|---|
 | ![Waschmaschinen und Trockner](docs/waschraum.jpg) | ![3D-Drucker mit Stromverbrauch pro Druck](docs/drucker.jpg) | ![Entkalkungsanlage](docs/entkalkung.jpg) |
 
+**Wärmepumpe: Warmwasser steuern** (am Handy)
+
+<img src="docs/waermepumpe.jpg" width="360" alt="Steuerung für Warmwasser mit Speicher, Solltemperaturen und Betriebsart">
+
 **Das 3D-Haus: auseinandergezogen und Stockwerk für Stockwerk**
 
 | Auseinandergezogen | Dachgeschoss | Obergeschoss |
