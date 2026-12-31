@@ -1,6 +1,6 @@
-/* HomeForge 0.7 – Oberfläche für Home Assistant */
+/* HomeForge 0.8 – Oberfläche für Home Assistant */
 (() => {
-const VERSION = '0.7.0';
+const VERSION = '0.8.0';
 const MODS = {
   heating: { n: 'Heizraum', p: 'heizraum', i: 'mdi:heating-coil', re: /heiz|puffer|vorlauf|ruecklauf|rücklauf|warmwasser|kessel|boiler|w(ae|ä)rmepumpe|heat/i },
   laundry: { n: 'Waschraum', p: 'waschraum', i: 'mdi:washing-machine', re: /wasch|trockner|sp(ue|ü)l|washer|dryer|dishwash/i },
@@ -530,11 +530,17 @@ class HbPanel extends HTMLElement {
   set narrow(n) { this._narrow = n; }
   set hass(h) {
     this.h = h;
-    if (!this.loading) { this.loading = true; h.callWS({ type: 'frontend/get_system_data', key: STORE }).then(r => r?.value || {}, () => ({})).then(all => { this.look = all._look || {}; this.draw(); }); return; }
+    if (!this.loading) { this.loading = true; Promise.all([h.callWS({ type: 'frontend/get_system_data', key: STORE }).then(r => r?.value || {}, () => ({})), window.HomeForgeExtras ? null : import('/homeforge_static/app/extras.js?v=' + VERSION).catch(() => {})]).then(([all]) => { this.look = all._look || {}; this.draw(); }); return; }
     if (!this.drawn) this.draw(); else for (const c of this.cards || []) c.hass = h;
   }
   colors(look) {
     for (const [k] of COLORS) if (look[k]) this.style.setProperty('--hf-' + k, look[k]); else this.style.removeProperty('--hf-' + k);
+  }
+  // Einzelne Werte speichern, ohne die Einstellungsseite zu verlassen
+  async store(part) {
+    const all = (await this.h.callWS({ type: 'frontend/get_system_data', key: STORE }))?.value || {};
+    this.look = { ...(all._look || {}), ...part };
+    await this.h.callWS({ type: 'frontend/set_system_data', key: STORE, value: { ...all, _look: this.look } });
   }
   async saveLook(look) {
     try {
@@ -565,6 +571,7 @@ class HbPanel extends HTMLElement {
     }
     this.valueSettings(card, line, look);
     this.pushSettings(card, line);
+    window.HomeForgeExtras?.settings(this, card, line, look);
     const hint = this.el('p', 'Kacheln, Symbole und einzelne Schaltflächen änderst du auf jeder Seite unten rechts über „Anpassen“.'); page.append(hint);
     const foot = this.el('div'); foot.className = 'foot';
     const ok = this.el('button', 'Speichern'); ok.className = 'on'; ok.onclick = async () => { if (!(await this.saveLook(look))) hint.textContent = 'Speichern ging nicht. Ändern dürfen nur Administratoren.'; };
@@ -680,7 +687,8 @@ class HbPanel extends HTMLElement {
   draw() {
     if (!this.h || !this.cfg || !this.look) return;
     if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
-    const root = this.shadowRoot, all = build(this.cfg, this.h).views, look = this.look; root.textContent = '';
+    const root = this.shadowRoot, look = this.look, extras = window.HomeForgeExtras, base = build(this.cfg, this.h).views;
+    const all = extras ? extras.views(base, this.cfg, look, this.h, part => this.store(part)) : base; root.textContent = '';
     this.colors(look);
     let views = all.filter(v => !look.views?.[v.path]?.hidden).map(v => ({ ...v, title: look.views?.[v.path]?.name || v.title }));
     if (!views.length) views = all;
