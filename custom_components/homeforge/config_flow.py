@@ -1,7 +1,6 @@
 """Startkonfigurator von HomeForge (Einrichten und später ändern)."""
 
 from pathlib import Path
-import re
 import shutil
 
 import voluptuous as vol
@@ -14,6 +13,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from .const import DOMAIN, ENERGY, MODULES
+from .suggest import LIMIT, fits
 
 IMAGE_TYPES = (".jpg", ".jpeg", ".png", ".webp")
 
@@ -21,18 +21,14 @@ IMAGE_TYPES = (".jpg", ".jpeg", ".png", ".webp")
 def _suggest(hass: HomeAssistant, module: str) -> list[str]:
     """Schlägt passende Geräte für einen Bereich vor."""
     registry = er.async_get(hass)
-    pattern = MODULES[module][1]
     hits = []
     for state in hass.states.async_all():
         entry = registry.async_get(state.entity_id)
         if entry and (entry.hidden_by or entry.entity_category):
             continue
-        if pattern is None:
-            if entry and entry.platform == module:
-                hits.append(state.entity_id)
-        elif re.search(pattern, state.entity_id, re.I) or re.search(pattern, state.name, re.I):
+        if fits(module, state.entity_id, state.name, entry.platform if entry else None):
             hits.append(state.entity_id)
-    return hits[:24]
+    return hits if module == "heatpump" else hits[:LIMIT]
 
 
 CONTROL_DOMAINS = ["number", "input_number", "select", "input_select", "climate", "water_heater"]

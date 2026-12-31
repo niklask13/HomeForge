@@ -1,6 +1,6 @@
 /* HomeForge 0.4 – Oberfläche für Home Assistant */
 (() => {
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 const MODS = {
   heating: { n: 'Heizraum', p: 'heizraum', i: 'mdi:heating-coil', re: /heiz|puffer|vorlauf|ruecklauf|rücklauf|warmwasser|kessel|boiler|w(ae|ä)rmepumpe|heat/i },
   laundry: { n: 'Waschraum', p: 'waschraum', i: 'mdi:washing-machine', re: /wasch|trockner|sp(ue|ü)l|washer|dryer|dishwash/i },
