@@ -4,6 +4,18 @@
 
 > Testversion 0.5. Bitte erst ausprobieren, bevor du dich im Alltag darauf verlässt. Rückmeldungen sind willkommen.
 
+## So sieht es aus
+*Die Bilder zeigen Beispieldaten.*
+
+**Räume**
+![Raumkacheln mit Licht, Rollläden und Temperatur](docs/raeume.jpg)
+
+**Energiefluss**
+![Energiefluss zwischen PV, Netz, Akku und Haus](docs/energie.jpg)
+
+**Heizung**
+![Anlagenbild mit Wärmepumpe, Puffer und Warmwasser](docs/heizung.jpg)
+
 ## Was er kann
 - **Raumkacheln** je Etage: Licht mit Helligkeit, Rollläden, Heizung, Lüfter, Temperatur
 - **Energiefluss**: PV, Netz, Akku und Haus mit bewegten Linien

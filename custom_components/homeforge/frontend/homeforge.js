@@ -83,7 +83,7 @@ const boardCss = `:host{display:block;background:linear-gradient(160deg,#16213a,
 .g.ed .t{min-height:170px;border:2px dashed #5aa9ff}
 .h{display:flex;gap:8px;align-items:center;font-weight:700}.pw{font-size:13px;margin-top:2px}.pw ha-icon{color:#3ddc97;--mdc-icon-size:15px}
 .it{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:rgba(255,255,255,.05);border-radius:14px;padding:10px;margin-top:8px}
-.n{flex:1;min-width:0;cursor:pointer;overflow-wrap:anywhere}.v{color:#8fbfff;font-size:13px}
+.n{flex:1;min-width:0;cursor:pointer;overflow-wrap:anywhere}.it .n{flex:1 1 70px}.it .cb{display:flex;gap:6px;margin-left:auto}.v{color:#8fbfff;font-size:13px}
 button{border:0;border-radius:10px;padding:8px 11px;background:rgba(255,255,255,.12);color:#fff;cursor:pointer;font-size:14px}
 button.on{background:#ffc83d;color:#111}input[type=range]{width:100%}
 .it select{max-width:100%;padding:8px;border-radius:10px;border:0;background:#2b3352;color:#fff}
@@ -302,7 +302,10 @@ class HbBoard extends HTMLElement {
     const box = this.el('div', null, 'ib'); box.append(this.icon(s.attributes.icon || ICONS[d] || 'mdi:shape')); row.append(box, name);
     if (s.state !== 'unavailable') {
       if (['light','switch','fan','input_boolean'].includes(d)) row.append(this.btn(on ? 'An' : 'Aus', b => this.act(b, () => this.call(d, 'toggle', t)), on ? 'on' : ''));
-      else if (d === 'cover') for (const [l, svc] of [['↑','open_cover'],['■','stop_cover'],['↓','close_cover']]) row.append(this.btn(l, b => svc === 'stop_cover' ? this.call(d, svc, t) : this.act(b, () => this.call(d, svc, t))));
+      else if (d === 'cover') {
+        const cb = this.el('div', null, 'cb'); row.append(cb);
+        for (const [l, svc] of [['↑','open_cover'],['■','stop_cover'],['↓','close_cover']]) cb.append(this.btn(l, b => svc === 'stop_cover' ? this.call(d, svc, t) : this.act(b, () => this.call(d, svc, t))));
+      }
       else if (d === 'climate' && s.attributes.temperature != null) for (const [l, x] of [['−',-0.5],['+',0.5]]) row.append(this.btn(l, b => this.act(b, () => this.call(d, 'set_temperature', { ...t, temperature: s.attributes.temperature + x }))));
       else if (['number','input_number','water_heater'].includes(d)) {
         const a = s.attributes, water = d === 'water_heater', now = Number(water ? a.temperature : s.state);
