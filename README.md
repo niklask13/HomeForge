@@ -5,7 +5,7 @@
 > Testversion 0.5. Bitte erst ausprobieren, bevor du dich im Alltag darauf verlässt. Rückmeldungen sind willkommen.
 
 ## So sieht es aus
-*Die Bilder zeigen Beispieldaten.*
+*Die Raumansicht zeigt Beispieldaten. Energiefluss, Heizraum und die Hausbilder stammen aus meinem eigenen Home Assistant und sind von Hand gebaut: HomeForge erzeugt sie so nicht automatisch.*
 
 **Räume**
 ![Raumkacheln mit Licht, Rollläden und Temperatur](docs/raeume.jpg)
@@ -14,7 +14,10 @@
 ![Energiefluss zwischen PV, Netz, Akku und Haus](docs/energie.jpg)
 
 **Heizung**
-![Anlagenbild mit Wärmepumpe, Puffer und Warmwasser](docs/heizung.jpg)
+![Heizraum mit Wärmepumpe, Speichern und Akku](docs/heizung.jpg)
+
+**Das Haus im Wechsel der Jahreszeiten**
+![Hausbild in Frühling, Sommer, Herbst, Winter, Weihnachten und Silvester](docs/jahreszeiten.jpg)
 
 ## Was er kann
 - **Raumkacheln** je Etage: Licht mit Helligkeit, Rollläden, Heizung, Lüfter, Temperatur
