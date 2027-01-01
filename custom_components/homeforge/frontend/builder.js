@@ -111,10 +111,25 @@ function parseAction(h, c, last, userName) {
 }
 
 const shorten = s => { s = s.trim(); return s.length > 60 ? s.slice(0, 60).replace(/[\s,]+\S*$/, '') : s; };
+// Wochentage aus dem Satz holen („samstag und sonntag“, „montag bis freitag“, „werktags“, „am wochenende“)
+const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const DAY = '(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag)s?';
+const dayIndex = w => w === 'sonnabend' ? 5 : ['montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonntag'].indexOf(w);
+function takeDays(t) {
+  const days = new Set(), add = (a, b) => { for (let i = a; ; i = (i + 1) % 7) { days.add(i); if (i === b) break; } };
+  const lead = '(?:(?:immer |jeden |jede |am |an |von )+)?';
+  t = t.replace(new RegExp(lead + '\\b' + DAY + ' bis ' + DAY + '\\b', 'g'), (_, a, b) => { add(dayIndex(a), dayIndex(b)); return ' '; });
+  t = t.replace(new RegExp(lead + '\\b' + DAY + '(?:(?:,| und| sowie| oder) (?:am )?' + DAY + ')*\\b', 'g'), m => { for (const x of m.matchAll(new RegExp(DAY, 'g'))) days.add(dayIndex(x[1])); return ' '; });
+  t = t.replace(/(?:(?:immer|jedes|am|an) )*(?:wochenenden?)\b/g, () => { add(5, 6); return ' '; });
+  t = t.replace(/(?:(?:immer|jeden|an) )*(?:unter der woche|werktags|werktagen|werktag|wochentags)\b/g, () => { add(0, 4); return ' '; });
+  t = t.replace(/\b(?:täglich|jeden tag)\b/g, ' ');
+  return [t.replace(/\s+/g, ' '), days.size === 7 ? [] : [...days].sort().map(i => DAYS[i])];
+}
 function parse(h, input) {
   let t = ' ' + input.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.!]+$/, '') + ' ';
-  const model = { name: shorten(input), trigger: { type: '' }, condition: { type: '' }, actions: [], offAfter: 0 };
+  const model = { name: shorten(input), trigger: { type: '' }, condition: { type: '' }, actions: [], offAfter: 0, days: [] };
   let m;
+  [t, model.days] = takeDays(t);
   if ((m = t.match(/ (?:für|nach) (\d+|eine[rn]?) (sekunden?|minuten?|stunden?)(?: wieder(?: aus(?:schalten)?)?)?/))) {
     const n = /^\d/.test(m[1]) ? +m[1] : 1;
     model.offAfter = /stunde/.test(m[2]) ? n * 60 : /sekunde/.test(m[2]) ? n / 60 : n; t = t.replace(m[0], ' ');
@@ -154,7 +169,8 @@ async function askAI(h, agent, input) {
     .sort((a, b) => b.score - a.score).slice(0, 350).map(x => x.line);
   const phones = Object.keys(h.services?.notify || {}).filter(s => s.startsWith('mobile_app_'));
   const instructions = `Übersetze den Wunsch in JSON. Antworte nur mit JSON, ohne Erklärung.
-Schema: {"name":"","trigger":{"type":"time|sunset|sunrise|above|below|on|off|done|arrive|leave","entity":"","value":0,"at":"HH:MM"},"condition":{"type":"|night|day|between","from":"HH:MM","to":"HH:MM"},"actions":[{"type":"on|off|open|close|position|notify|scene|vacuum|temp","entities":[""],"value":0,"who":"","text":""}],"offAfter":0}
+Schema: {"name":"","trigger":{"type":"time|sunset|sunrise|above|below|on|off|done|arrive|leave","entity":"","value":0,"at":"HH:MM"},"condition":{"type":"|night|day|between","from":"HH:MM","to":"HH:MM"},"actions":[{"type":"on|off|open|close|position|notify|scene|vacuum|temp","entities":[""],"value":0,"who":"","text":""}],"offAfter":0,"days":[]}
+days: mon,tue,wed,thu,fri,sat,sun (leer = jeden Tag).
 on/off: an bzw. aus (Bewegung, offen = on). done: Gerät fertig (Leistungssensor). offAfter: Minuten bis wieder aus. who: einer von ${phones.join(', ')}.
 Verwende nur entity_ids aus der Liste. Wunsch: ${input}
 Liste:
@@ -176,7 +192,8 @@ function clean(h, raw) {
     return { type: a.type, value: Number(a.value) || 0, entities: (a.entities || []).filter(id => ok.includes(id)) };
   });
   const condition = ['night', 'day', 'between'].includes(raw.condition?.type) ? raw.condition : { type: '' };
-  return { name: String(raw.name || '').slice(0, 60), trigger, condition, actions, offAfter: Number(raw.offAfter) || 0 };
+  const days = (Array.isArray(raw.days) ? raw.days : []).filter(d => DAYS.includes(d));
+  return { name: String(raw.name || '').slice(0, 60), trigger, condition, actions, offAfter: Number(raw.offAfter) || 0, days };
 }
 
 // ---------- Modell → Home-Assistant-Automation ----------
@@ -205,6 +222,7 @@ function toConfig(h, m) {
   const c = m.condition, conditions = c.type === 'night' ? [{ condition: 'state', entity_id: 'sun.sun', state: 'below_horizon' }]
     : c.type === 'day' ? [{ condition: 'state', entity_id: 'sun.sun', state: 'above_horizon' }]
     : c.type === 'between' ? [{ condition: 'time', after: c.from + ':00', before: c.to + ':00' }] : [];
+  if (m.days?.length) conditions.push({ condition: 'time', weekday: m.days });
   const actions = m.actions.flatMap(a => {
     const target = { entity_id: a.entities };
     if (a.type === 'notify') return [{ action: 'notify.' + a.who, data: { title: m.name || 'Zuhause', message: a.text } }];
@@ -226,7 +244,7 @@ if (typeof customElements === 'undefined' || !window.HomeForgeExtras?.kit) retur
 
 // ---------- Oberfläche ----------
 const { el, btn, sure, select, Base, errorText } = window.HomeForgeExtras.kit;
-const empty = () => ({ name: '', trigger: { type: '' }, condition: { type: '' }, actions: [], offAfter: 0 });
+const empty = () => ({ name: '', trigger: { type: '' }, condition: { type: '' }, actions: [], offAfter: 0, days: [] });
 let draft = empty(), said = '';
 const T = [['', 'bitte wählen'], ['time', 'Uhrzeit'], ['sunset', 'Sonnenuntergang'], ['sunrise', 'Sonnenaufgang'], ['on', 'etwas geht an / auf'], ['off', 'etwas geht aus / zu'], ['above', 'Wert steigt über'], ['below', 'Wert fällt unter'], ['done', 'Gerät ist fertig (Strom)'], ['arrive', 'jemand kommt heim'], ['leave', 'jemand geht weg']];
 const A = [['on', 'Einschalten'], ['off', 'Ausschalten'], ['open', 'Rollladen auf'], ['close', 'Rollladen zu'], ['position', 'Rollladen auf %'], ['notify', 'Push schicken'], ['scene', 'Szene / Skript'], ['vacuum', 'Saugen starten'], ['temp', 'Temperatur stellen']];
@@ -270,6 +288,12 @@ class HbBuilder extends Base {
     if (t.type === 'above' || t.type === 'below') this.row(when, 'Wert', this.input(t.value, 'number', v => { t.value = v === '' ? '' : Number(v); }));
     this.row(when, 'Nur wenn', select(C, m.condition.type, v => { m.condition = { type: v, from: '22:00', to: '06:00' }; this.redraw(); }));
     if (m.condition.type === 'between') this.row(when, 'Von / bis', this.input(m.condition.from, 'time', v => { m.condition.from = v; }), this.input(m.condition.to, 'time', v => { m.condition.to = v; }));
+
+    m.days ||= [];
+    this.row(when, 'An diesen Tagen' + (m.days.length ? '' : ' (jeden Tag)'), ...['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((label, i) => {
+      const d = DAYS[i], on = m.days.includes(d);
+      return btn(label, () => { m.days = DAYS.filter(x => x === d ? !on : m.days.includes(x)); this.redraw(); }, on ? 'on' : '');
+    }));
 
     const then = this.card(root, '2. Dann …');
     m.actions.forEach((a, i) => {
