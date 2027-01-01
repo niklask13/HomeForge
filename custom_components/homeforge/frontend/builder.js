@@ -364,6 +364,21 @@ const A = [['on', 'Einschalten'], ['off', 'Ausschalten'], ['toggle', 'Umschalten
 const C = [['', 'immer'], ['night', 'nur wenn es dunkel ist'], ['nobody', 'nur wenn niemand da ist'], ['somebody', 'nur wenn jemand da ist'], ['day', 'nur tagsüber'], ['between', 'nur zwischen']];
 
 class HbBuilder extends Base {
+  // Spracheingabe des Browsers; braucht eine verschlüsselte Adresse (https) und ein Mikrofon
+  dictate(box, mic, info) {
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const fallback = why => { box.focus(); info.textContent = why + ' Tippe ins Textfeld und nutze das Mikrofon deiner Tastatur (Windows: Windows-Taste + H).'; };
+    if (this.listening) { this.listening.stop(); return; }
+    if (!window.isSecureContext) return fallback('Direktes Diktieren geht nur, wenn du Home Assistant über https öffnest.');
+    if (!Speech) return fallback('Dieser Browser oder diese App kann nicht direkt diktieren.');
+    const rec = this.listening = new Speech(), before = box.value.trim(); let failed = false;
+    rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = false;
+    rec.onresult = e => { said = box.value = [before, [...e.results].map(r => r[0].transcript).join(' ').trim()].filter(Boolean).join(' '); };
+    rec.onerror = e => { failed = true; if (e.error === 'no-speech') info.textContent = 'Ich habe nichts gehört.'; else if (e.error !== 'aborted') fallback(e.error === 'not-allowed' ? 'Das Mikrofon ist nicht freigegeben.' : 'Das Diktieren hat nicht geklappt.'); };
+    rec.onend = () => { this.listening = null; mic.textContent = '🎤 Diktieren'; mic.className = ''; if (!failed) info.textContent = ''; };
+    mic.textContent = '■ Stopp'; mic.className = 'on'; info.textContent = 'Ich höre zu …';
+    try { rec.start(); } catch (e) { this.listening = null; fallback('Das Diktieren hat nicht geklappt.'); }
+  }
   drawProposal(root) {
     const h = this.h, a = proposal, c = this.card(root, a.question && !a.actions?.length ? 'Rückfrage' : 'Vorschlag: ' + (a.name || ''));
     c.classList.add('form');
@@ -414,7 +429,8 @@ class HbBuilder extends Base {
       if (draft.unknown?.length) this.note = 'Nicht verstanden: „' + draft.unknown.join('“, „') + '“. Bitte unten ergänzen.';
       this.redraw(); this.shadowRoot.querySelector('.form')?.scrollIntoView({ behavior: 'smooth' });
     }, 'on');
-    say.append(box, make, info);
+    const mic = btn('🎤 Diktieren', () => this.dictate(box, mic, info));
+    const bar = el('div', null, 'r'); bar.append(make, mic); say.append(box, bar, info);
     say.append(el('p', agents.length ? 'Die Beschreibung wird an deine KI (' + nameOf(h, agents[0]) + ') geschickt, zusammen mit den Gerätenamen.' : 'Ohne KI versteht HomeForge einfache Sätze wie „Um 22 Uhr alle Lichter aus“ oder „Wenn die Waschmaschine fertig ist, schick mir eine Push“. Für freie Sätze richte in Home Assistant eine KI mit „AI Task“ ein.'));
 
     if (proposal) { this.drawProposal(root); return; }
