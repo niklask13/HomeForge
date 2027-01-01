@@ -46,7 +46,7 @@ async def _ws_house_model(hass: HomeAssistant, connection, msg) -> None:
         except ValueError:
             address = None
         if not address:
-            connection.send_error(msg["id"], "model_type", "Bitte eine .glb-Datei wählen.")
+            connection.send_error(msg["id"], "model_type", "Bitte eine .glb-Datei oder die ZIP aus der Scan-App wählen.")
             return
         if msg.get("floor"):
             connection.send_result(msg["id"], {"url": address})

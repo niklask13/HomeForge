@@ -99,6 +99,8 @@ Anpassungen gelten für alle Benutzer. Wenn du eine Seite einmal angepasst hast,
 2. Gib die Fotos in Claude und schreibe zum Beispiel: „Erstelle aus diesen Fotos ein einfaches 3D-Modell meines Hauses als .glb-Datei.“ Ein paar Maße (Breite, Tiefe, Höhe) helfen.
 3. Lade die .glb-Datei im Konfigurator bei „Hausansicht“ hoch.
 
+Hast du einen Raumscan (RoomPlan-App mit ZIP-Export), lade die ZIP einfach direkt hoch, auch je Stockwerk unter ⚙ Einstellungen. HomeForge wandelt sie selbst um.
+
 Das Modell ist eine Annäherung, kein Aufmaß. Zum Anzeigen wird der Betrachter „model-viewer“ aus dem Internet (cdn.jsdelivr.net) geladen. Foto und Modell sind unter ihrem langen Zufallsnamen ohne Anmeldung abrufbar.
 
 ## Heizungsregelung

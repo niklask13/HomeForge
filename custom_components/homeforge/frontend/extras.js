@@ -273,7 +273,7 @@ async function uploadModel(h, file, extra) {
   return h.callWS({ type: 'homeforge/house_model', file_id: (await r.json()).file_id, ...extra });
 }
 
-const isModel = f => f.name.toLowerCase().endsWith('.glb');
+const isModel = f => /\.(glb|zip)$/i.test(f.name);
 const load3d = () => {
   if (document.querySelector('script[data-homeforge-3d]')) return;
   const sc = el('script'); sc.type = 'module'; sc.dataset.homeforge3d = ''; sc.src = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js'; document.head.append(sc);
@@ -374,15 +374,15 @@ function settings(panel, card, line, look) {
     box.append(state, input); return box;
   };
   const model = card('3D-Modell des Hauses');
-  model.append(el('p', 'Datei im Format .glb wählen. Sie wird sofort gespeichert und erscheint oben unter „Haus“.'));
+  model.append(el('p', '.glb-Datei oder die ZIP aus der Scan-App wählen. Sie wird sofort gespeichert und erscheint oben unter „Haus“.'));
   const input = el('input'), info = el('p', panel.cfg?.house_model ? '✓ Ein Modell ist hinterlegt.' : ''), remove = btn('Modell entfernen', async b => {
     if (b.textContent !== 'Wirklich?') { b.textContent = 'Wirklich?'; return; }
     try { await h().callWS({ type: 'homeforge/house_model' }); info.textContent = 'Entfernt.'; b.hidden = true; } catch (e) { info.textContent = errorText(e); }
   });
-  input.type = 'file'; input.accept = '.glb'; remove.hidden = !panel.cfg?.house_model;
+  input.type = 'file'; input.accept = '.glb,.zip'; remove.hidden = !panel.cfg?.house_model;
   input.onchange = async () => {
     const f = input.files[0]; if (!f) return;
-    if (!f.name.toLowerCase().endsWith('.glb')) { info.textContent = 'Bitte eine .glb-Datei wählen.'; return; }
+    if (!isModel(f)) { info.textContent = 'Bitte eine .glb-Datei oder die ZIP aus der Scan-App wählen.'; return; }
     info.textContent = 'Lädt …';
     try {
       await uploadModel(h(), f);
@@ -399,7 +399,7 @@ function settings(panel, card, line, look) {
   // Ein Stockwerk nimmt ein Bild oder ein 3D-Modell
   const floorFile = f => {
     const box = el('span'), input = el('input'), state = el('b', f.model ? '✓ 3D ' : f.img ? '✓ Bild ' : '');
-    input.type = 'file'; input.accept = 'image/jpeg,image/png,image/gif,.glb';
+    input.type = 'file'; input.accept = 'image/jpeg,image/png,image/gif,.glb,.zip';
     input.onchange = async () => {
       const x = input.files[0]; if (!x) return; state.textContent = 'Lädt … ';
       try {
@@ -410,7 +410,7 @@ function settings(panel, card, line, look) {
     box.append(state, input); return box;
   };
   const floors = card('Stockwerke mit Bedienung'), rows = el('div');
-  floors.append(el('p', 'Lade je Stockwerk ein Bild (Grundriss) oder ein 3D-Modell (.glb) hoch. Nach dem Speichern setzt du die Geräte direkt darauf.'), rows);
+  floors.append(el('p', 'Lade je Stockwerk ein Bild (Grundriss) oder ein 3D-Modell (.glb oder ZIP aus der Scan-App) hoch. Nach dem Speichern setzt du die Geräte direkt darauf.'), rows);
   const draw = () => {
     rows.textContent = '';
     look.floors.forEach((f, i) => {

@@ -50,7 +50,7 @@
           "vacuum_entities": "Saugroboter: Geräte",
           "house_entities": "Hausansicht: Geräte",
           "heatpump_control": "Heizungsregler (Raum-Soll, Warmwasser-Soll, Betriebsart)",
-          "house_model_upload": "3D-Modell hochladen (.glb)",
+          "house_model_upload": "3D-Modell hochladen (.glb oder ZIP aus der Scan-App)",
           "house_clear": "Foto und 3D-Modell entfernen",
           "grid_invert": "Netz-Vorzeichen umdrehen",
           "plant_outside": "Anlagenbild: Außentemperatur",
@@ -62,7 +62,7 @@
     },
     "error": {
       "image_type": "Bitte ein Bild als JPG, PNG oder WebP wählen.",
-      "model_type": "Bitte eine .glb-Datei wählen."
+      "model_type": "Bitte eine .glb-Datei oder die ZIP aus der Scan-App wählen."
     },
     "abort": {
       "single_instance_allowed": "HomeForge ist schon eingerichtet. Ändern über \"Konfigurieren\"."
@@ -119,7 +119,7 @@
           "vacuum_entities": "Saugroboter: Geräte",
           "house_entities": "Hausansicht: Geräte",
           "heatpump_control": "Heizungsregler (Raum-Soll, Warmwasser-Soll, Betriebsart)",
-          "house_model_upload": "3D-Modell hochladen (.glb)",
+          "house_model_upload": "3D-Modell hochladen (.glb oder ZIP aus der Scan-App)",
           "house_clear": "Foto und 3D-Modell entfernen",
           "grid_invert": "Netz-Vorzeichen umdrehen",
           "plant_outside": "Anlagenbild: Außentemperatur",
@@ -131,7 +131,7 @@
     },
     "error": {
       "image_type": "Bitte ein Bild als JPG, PNG oder WebP wählen.",
-      "model_type": "Bitte eine .glb-Datei wählen."
+      "model_type": "Bitte eine .glb-Datei oder die ZIP aus der Scan-App wählen."
     }
   }
 }

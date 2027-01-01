@@ -50,7 +50,7 @@
           "vacuum_entities": "Vacuum: entities",
           "house_entities": "House view: entities",
           "heatpump_control": "Controls (room, hot water, mode)",
-          "house_model_upload": "Upload your 3D model (.glb)",
+          "house_model_upload": "Upload your 3D model (.glb or scan app ZIP)",
           "house_clear": "Remove photo and 3D model",
           "grid_invert": "Flip grid sign",
           "plant_outside": "Heating diagram: outside temperature",
@@ -62,7 +62,7 @@
     },
     "error": {
       "image_type": "Please choose a JPG, PNG or WebP image.",
-      "model_type": "Please choose a .glb file."
+      "model_type": "Please choose a .glb file or a scan app ZIP."
     },
     "abort": {
       "single_instance_allowed": "Already set up. Use \"Configure\"."
@@ -119,7 +119,7 @@
           "vacuum_entities": "Vacuum: entities",
           "house_entities": "House view: entities",
           "heatpump_control": "Controls (room, hot water, mode)",
-          "house_model_upload": "Upload your 3D model (.glb)",
+          "house_model_upload": "Upload your 3D model (.glb or scan app ZIP)",
           "house_clear": "Remove photo and 3D model",
           "grid_invert": "Flip grid sign",
           "plant_outside": "Heating diagram: outside temperature",
@@ -131,7 +131,7 @@
     },
     "error": {
       "image_type": "Please choose a JPG, PNG or WebP image.",
-      "model_type": "Please choose a .glb file."
+      "model_type": "Please choose a .glb file or a scan app ZIP."
     }
   }
 }

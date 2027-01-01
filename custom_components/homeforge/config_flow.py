@@ -13,6 +13,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from .const import DOMAIN, ENERGY, MODULES, PLANT
+from .scan import zip_to_glb
 from .suggest import LIMIT, fits
 
 IMAGE_TYPES = (".jpg", ".jpeg", ".png", ".webp")
@@ -38,12 +39,22 @@ def _store_file(hass: HomeAssistant, file_id: str, types: tuple[str, ...]) -> st
     """Speichert die hochgeladene Datei und gibt ihre Adresse zurück."""
     with process_uploaded_file(hass, file_id) as path:
         suffix = path.suffix.lower()
-        if suffix not in types:
+        # ZIP aus der Scan-App wird überall angenommen, wo ein 3D-Modell erlaubt ist
+        model = None
+        if suffix == ".zip" and ".glb" in types:
+            model = zip_to_glb(path)
+            if model is None:
+                return None
+            suffix = ".glb"
+        elif suffix not in types:
             return None
         folder = Path(hass.config.path(DOMAIN))
         folder.mkdir(exist_ok=True)
         name = f"haus-{file_id}{suffix}"
-        shutil.copyfile(path, folder / name)
+        if model is None:
+            shutil.copyfile(path, folder / name)
+        else:
+            (folder / name).write_bytes(model)
     return f"/homeforge_static/images/{name}"
 
 
@@ -148,7 +159,7 @@ class _Wizard:
         if self.data.get("house"):
             config = selector.FileSelectorConfig(accept="image/*")
             fields["house_upload"] = (selector.FileSelector(config), None)
-            config = selector.FileSelectorConfig(accept=".glb")
+            config = selector.FileSelectorConfig(accept=".glb,.zip")
             fields["house_model_upload"] = (selector.FileSelector(config), None)
             if self.data.get("house_image") or self.data.get("house_model"):
                 fields["house_clear"] = (selector.BooleanSelector(), False)
