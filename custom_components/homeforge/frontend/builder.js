@@ -120,12 +120,12 @@ function parseAction(h, c, last, userName) {
     if ((m = c.match(/(\d{1,3}) ?(%|prozent)/))) type = 'position';
     else if (/halb/.test(c)) { type = 'position'; m = ['', '50']; }
     else if (/stopp|anhalten/.test(c)) type = 'stop';
-    else type = /runter|schlie|\bzu\b|\bab\b|\brein\b|einfahr/.test(c) ? 'close' : /hoch|öffne|\bauf\b|\braus\b|ausfahr/.test(c) ? 'open' : '';
+    else type = /runter|schlie|\bzu\b|\bab\b|\brein\b|einfahr/.test(c) ? 'close' : /hoch|öffne|aufgeh|aufmach|\bauf\b|\braus\b|ausfahr/.test(c) ? 'open' : '';
   } else {
     kind = 'turn';
     if (light && (m = c.match(/(\d{1,3}) ?(%|prozent)/))) type = 'dim';
     else if (/umschalten|toggle|wechseln/.test(c)) type = 'toggle';
-    else type = /\baus\b|ausschalten|ausmachen|abschalten/.test(c) ? 'off' : /\ban\b|\bein\b|einschalten|anmachen|anschalten/.test(c) ? 'on' : '';
+    else type = /\baus\b|ausschalt|ausgeschalt|ausmach|ausgemacht|abschalt|ausgeh/.test(c) ? 'off' : /\ban\b|\bein\b|einschalt|eingeschalt|anmach|angemacht|anschalt|angeschalt|angeh|angehen|leucht/.test(c) ? 'on' : '';
   }
   if (!type) return null;
   let ids = pool(h, kind);
@@ -137,7 +137,13 @@ function parseAction(h, c, last, userName) {
     const floor = c.match(/\b(eg|og|kg)\b/)?.[1];
     entities = ids.filter(id => (cover || dom(id) === 'light') && (!named.length || named.includes(areaOf(h, id))) && (!floor || words(nameOf(h, id) + ' ' + areaOf(h, id)).includes(floor)));
     if (cover && /rol+l?[aä]den|rollo/.test(c)) entities = entities.filter(id => !['awning', 'garage', 'gate', 'door'].includes(dc(h, id)));
-  } else entities = [match(h, ids, c, light ? null : id => dom(id) === 'light' && light)].filter(Boolean);
+  } else {
+    // „die Lichter im Flur“: Mehrzahl mit Raum meint alle in diesem Raum
+    const known = id => words(nameOf(h, id) + ' ' + areaOf(h, id)), floor = c.match(/\b(eg|og|kg)\b/)?.[1];
+    const rooms = /lichter|lampen|leuchten|rol+läden|rollos|jalousien/.test(c) ? words(c).filter(w => w.length > 2 && !GENERIC.test(w) && ids.some(id => known(id).includes(w))) : [];
+    entities = rooms.length ? ids.filter(id => (cover || dom(id) === 'light') && rooms.every(w => known(id).includes(w)) && (!floor || known(id).includes(floor))) : [];
+    if (!entities.length) entities = [match(h, ids, c, light ? null : id => dom(id) === 'light' && light)].filter(Boolean);
+  }
   const action = { type, entities };
   if (type === 'position' || type === 'dim') action.value = Math.min(100, +m[1]);
   return action;
@@ -186,6 +192,7 @@ function parse(h, input) {
   if (model.trigger.type === 'button') model.name = (model.trigger.newName || nameOf(h, model.trigger.entity)) + ' gedrückt';
   const userName = words(h.user?.name || '')[0];
   let last = '';
+  then = then.replace(/^(?:dann )?(?:(?:möchte|will|hätte) ich(?: gerne?| gern)?,? ?(?:dass )?|(?:sollen?|bitte) )/, '');
   for (const part of then.replace(/^dann /, '').split(/ und | sowie |, (?!dass)/)) {
     const c0 = part.trim();
     const a = part.trim() && parseAction(h, ' ' + part.trim() + ' ', last, userName);
