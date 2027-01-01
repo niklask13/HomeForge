@@ -13,6 +13,7 @@ function pool(h, kind) {
     on: id => ['binary_sensor', 'light', 'switch', 'input_boolean', 'fan', 'media_player', 'cover'].includes(dom(id)),
     above: id => ['sensor', 'number', 'input_number'].includes(dom(id)) && !isNaN(parseFloat(h.states[id].state)),
     done: id => dom(id) === 'sensor' && dc(h, id) === 'power',
+    button: id => dom(id) === 'input_button',
     person: id => dom(id) === 'person',
     turn: id => ACT.includes(dom(id)),
     cover: id => dom(id) === 'cover',
@@ -47,8 +48,21 @@ function match(h, ids, clause, prefer) {
 }
 const time = (h, m) => String(Math.min(23, +h)).padStart(2, '0') + ':' + String(Math.min(59, +(m || 0))).padStart(2, '0');
 
+// Name eines Knopfs aus „den knopf test drücke“, „den test knopf“ oder „den testknopf“
+const NOISE = /^(den|der|die|das|ein|einen|neuen|ich|wenn|auf|drück\w*|gedrückt|betätig\w*|knopf|button|taster?)$/;
+function buttonTrigger(h, t) {
+  const m = t.match(/([a-zäöüß0-9]*)(?:knopf|button|taster?)\b/), after = t.slice(m.index + m[0].length).trim().split(/[ ,]+/)[0] || '';
+  const before = t.slice(0, m.index).trim().split(/ +/).pop() || '';
+  const word = [m[1], after, before].find(w => w && !NOISE.test(w)) || '';
+  const clean = w => w.replace(/[^a-zäöüß0-9]/g, '').replace(/(knopf|button|taster?)$/, '');
+  const found = word && pool(h, 'button').find(id => clean(nameOf(h, id).toLowerCase()) === word);
+  if (found) return { type: 'button', entity: found, newName: '' };
+  // „Testknopf“ statt nur „Test“, damit der Knopf nicht mit gleichnamigen Geräten verwechselt wird
+  return { type: 'button', entity: '', newName: word ? word.charAt(0).toUpperCase() + word.slice(1) + 'knopf' : 'Mein Knopf' };
+}
 function parseTrigger(h, t) {
   let m;
+  if (/(knopf|button|taster?)\b/.test(t) && /drück|betätig/.test(t)) return buttonTrigger(h, t);
   if (/sonnenuntergang|sonne untergeht|dunkel wird/.test(t)) return { type: 'sunset' };
   if (/sonnenaufgang|sonne aufgeht|hell wird/.test(t)) return { type: 'sunrise' };
   if ((m = t.match(/\bum (\d{1,2})(?:[:.](\d{2}))? ?(uhr)?/))) return { type: 'time', at: time(m[1], m[2]) };
@@ -149,12 +163,14 @@ function parse(h, input) {
     when = cut > 0 ? m[1].slice(0, cut) : m[1]; then = cut > 0 ? m[1].slice(cut + 1) : '';
   } else then = t;
   if (when) model.trigger = parseTrigger(h, when.trim());
+  if (model.trigger.type === 'button') model.name = (model.trigger.newName || nameOf(h, model.trigger.entity)) + ' gedrückt';
   const userName = words(h.user?.name || '')[0];
   let last = '';
   for (const part of then.replace(/^dann /, '').split(/ und | sowie |, (?!dass)/)) {
+    const c0 = part.trim();
     const a = part.trim() && parseAction(h, ' ' + part.trim() + ' ', last, userName);
     if (!a) continue;
-    if (a.type === 'notify' && !a.text) a.text = model.trigger.type === 'done' && model.trigger.entity ? nameOf(h, model.trigger.entity).replace(/ (Leistung|Power)$/i, '') + ' ist fertig.' : 'Ausgelöst: ' + model.name;
+    if (a.type === 'notify' && !a.text) a.text = /test.?(push|nachricht)/.test(c0) ? 'Test-Push von HomeForge.' : model.trigger.type === 'done' && model.trigger.entity ? nameOf(h, model.trigger.entity).replace(/ (Leistung|Power)$/i, '') + ' ist fertig.' : 'Ausgelöst: ' + model.name;
     last = ['open', 'close', 'position'].includes(a.type) ? 'cover' : a.type; model.actions.push(a);
   }
   return model;
@@ -169,9 +185,9 @@ async function askAI(h, agent, input) {
     .sort((a, b) => b.score - a.score).slice(0, 350).map(x => x.line);
   const phones = Object.keys(h.services?.notify || {}).filter(s => s.startsWith('mobile_app_'));
   const instructions = `Übersetze den Wunsch in JSON. Antworte nur mit JSON, ohne Erklärung.
-Schema: {"name":"","trigger":{"type":"time|sunset|sunrise|above|below|on|off|done|arrive|leave","entity":"","value":0,"at":"HH:MM"},"condition":{"type":"|night|day|between","from":"HH:MM","to":"HH:MM"},"actions":[{"type":"on|off|open|close|position|notify|scene|vacuum|temp","entities":[""],"value":0,"who":"","text":""}],"offAfter":0,"days":[]}
+Schema: {"name":"","trigger":{"type":"button|time|sunset|sunrise|above|below|on|off|done|arrive|leave","entity":"","value":0,"at":"HH:MM"},"condition":{"type":"|night|day|between","from":"HH:MM","to":"HH:MM"},"actions":[{"type":"on|off|open|close|position|notify|scene|vacuum|temp","entities":[""],"value":0,"who":"","text":""}],"offAfter":0,"days":[]}
 days: mon,tue,wed,thu,fri,sat,sun (leer = jeden Tag).
-on/off: an bzw. aus (Bewegung, offen = on). done: Gerät fertig (Leistungssensor). offAfter: Minuten bis wieder aus. who: einer von ${phones.join(', ')}.
+button: Knopf drücken; gibt es ihn noch nicht, entity leer lassen und newName setzen. on/off: an bzw. aus (Bewegung, offen = on). done: Gerät fertig (Leistungssensor). offAfter: Minuten bis wieder aus. who: einer von ${phones.join(', ')}.
 Verwende nur entity_ids aus der Liste. Wunsch: ${input}
 Liste:
 ${list.join('\n')}`;
@@ -179,7 +195,7 @@ ${list.join('\n')}`;
   const text = String(r?.response?.data ?? '');
   return clean(h, JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)));
 }
-const TRIGGERS = ['time', 'sunset', 'sunrise', 'above', 'below', 'on', 'off', 'done', 'arrive', 'leave'];
+const TRIGGERS = ['button', 'time', 'sunset', 'sunrise', 'above', 'below', 'on', 'off', 'done', 'arrive', 'leave'];
 const ACTIONS = { on: 'turn', off: 'turn', open: 'cover', close: 'cover', position: 'cover', notify: null, scene: 'scene', vacuum: 'vacuum', temp: 'temp' };
 // Nur Bekanntes übernehmen: erfundene Geräte und Aktionen fallen heraus
 function clean(h, raw) {
@@ -197,11 +213,12 @@ function clean(h, raw) {
 }
 
 // ---------- Modell → Home-Assistant-Automation ----------
-const need = { time: ['at'], sunset: [], sunrise: [], above: ['entity', 'value'], below: ['entity', 'value'], on: ['entity'], off: ['entity'], done: ['entity'], arrive: ['entity'], leave: ['entity'] };
+const need = { time: ['at'], sunset: [], sunrise: [], above: ['entity', 'value'], below: ['entity', 'value'], button: [], on: ['entity'], off: ['entity'], done: ['entity'], arrive: ['entity'], leave: ['entity'] };
 function missing(m) {
   const out = [], t = m.trigger;
   if (!t.type) out.push('Wann soll es passieren?');
   else if (need[t.type].some(k => t[k] === '' || t[k] == null || (k === 'value' && isNaN(t[k])))) out.push('Beim „Wenn“ fehlt eine Angabe.');
+  if (t.type === 'button' && !t.entity && !t.newName?.trim()) out.push('Welcher Knopf? Wähle einen oder gib einen Namen ein.');
   if (!m.actions.length) out.push('Was soll passieren?');
   m.actions.forEach((a, i) => {
     if (a.type === 'notify' ? !a.who || !a.text : !a.entities?.length) out.push('Bei Aktion ' + (i + 1) + ' fehlt ' + (a.type === 'notify' ? 'Empfänger oder Text.' : 'das Gerät.'));
@@ -215,6 +232,7 @@ function toConfig(h, m) {
   const trigger = t.type === 'time' ? { trigger: 'time', at: t.at + ':00' }
     : t.type === 'sunset' || t.type === 'sunrise' ? { trigger: 'sun', event: t.type }
     : t.type === 'above' || t.type === 'below' ? { trigger: 'numeric_state', entity_id: t.entity, [t.type]: Number(t.value) }
+    : t.type === 'button' ? { trigger: 'state', entity_id: t.entity, not_from: ['unavailable'], not_to: ['unavailable', 'unknown'] }
     : t.type === 'done' ? { trigger: 'numeric_state', entity_id: t.entity, below: 5, for: { minutes: 3 } }
     : t.type === 'arrive' ? { trigger: 'state', entity_id: t.entity, to: 'home' }
     : t.type === 'leave' ? { trigger: 'state', entity_id: t.entity, from: 'home' }
@@ -246,11 +264,12 @@ if (typeof customElements === 'undefined' || !window.HomeForgeExtras?.kit) retur
 const { el, btn, sure, select, Base, errorText } = window.HomeForgeExtras.kit;
 const empty = () => ({ name: '', trigger: { type: '' }, condition: { type: '' }, actions: [], offAfter: 0, days: [] });
 let draft = empty(), said = '';
-const T = [['', 'bitte wählen'], ['time', 'Uhrzeit'], ['sunset', 'Sonnenuntergang'], ['sunrise', 'Sonnenaufgang'], ['on', 'etwas geht an / auf'], ['off', 'etwas geht aus / zu'], ['above', 'Wert steigt über'], ['below', 'Wert fällt unter'], ['done', 'Gerät ist fertig (Strom)'], ['arrive', 'jemand kommt heim'], ['leave', 'jemand geht weg']];
+const T = [['', 'bitte wählen'], ['button', 'ein Knopf wird gedrückt'], ['time', 'Uhrzeit'], ['sunset', 'Sonnenuntergang'], ['sunrise', 'Sonnenaufgang'], ['on', 'etwas geht an / auf'], ['off', 'etwas geht aus / zu'], ['above', 'Wert steigt über'], ['below', 'Wert fällt unter'], ['done', 'Gerät ist fertig (Strom)'], ['arrive', 'jemand kommt heim'], ['leave', 'jemand geht weg']];
 const A = [['on', 'Einschalten'], ['off', 'Ausschalten'], ['open', 'Rollladen auf'], ['close', 'Rollladen zu'], ['position', 'Rollladen auf %'], ['notify', 'Push schicken'], ['scene', 'Szene / Skript'], ['vacuum', 'Saugen starten'], ['temp', 'Temperatur stellen']];
 const C = [['', 'immer'], ['night', 'nur wenn es dunkel ist'], ['day', 'nur tagsüber'], ['between', 'nur zwischen']];
 
 class HbBuilder extends Base {
+  watch() { return Object.keys(this.h.states).filter(id => id.startsWith('input_button.')); }
   input(value, type, fn, ph) { const i = el('input'); i.type = type; i.value = value ?? ''; i.placeholder = ph || ''; i.oninput = () => fn(i.value); return i; }
   // Auswahl mit Suchfeld, weil es sehr viele Geräte gibt
   picker(ids, value, fn) {
@@ -284,6 +303,10 @@ class HbBuilder extends Base {
     const t = m.trigger;
     this.row(when, 'Auslöser', select(T, t.type, v => { m.trigger = { type: v }; this.redraw(); }));
     if (['on', 'off', 'above', 'below', 'done', 'arrive', 'leave'].includes(t.type)) this.row(when, ['arrive', 'leave'].includes(t.type) ? 'Person' : 'Gerät', this.picker(pool(h, t.type), t.entity, v => { t.entity = v; }));
+    if (t.type === 'button') {
+      this.row(when, 'Knopf', this.picker(pool(h, 'button'), t.entity, v => { t.entity = v; t.newName = ''; this.redraw(); }));
+      if (!t.entity) this.row(when, 'oder neuen Knopf anlegen', this.input(t.newName, 'text', v => { t.newName = v; }, 'Name des Knopfs'));
+    }
     if (t.type === 'time') this.row(when, 'Um', this.input(t.at, 'time', v => { t.at = v; }));
     if (t.type === 'above' || t.type === 'below') this.row(when, 'Wert', this.input(t.value, 'number', v => { t.value = v === '' ? '' : Number(v); }));
     this.row(when, 'Nur wenn', select(C, m.condition.type, v => { m.condition = { type: v, from: '22:00', to: '06:00' }; this.redraw(); }));
@@ -319,10 +342,22 @@ class HbBuilder extends Base {
     save.append(el('p', 'Nach dem Speichern ist die Automation sofort aktiv. Ausschalten oder löschen kannst du sie unter ⚙ Einstellungen → Automationen.'), sure('Automation speichern', async () => {
       const gaps = missing(m); if (gaps.length) { out.textContent = gaps.join(' '); return; }
       try {
+        if (m.trigger.type === 'button' && !m.trigger.entity) {
+          // Knopf als Helfer anlegen und seine Entität nachschlagen
+          const made = await h.callWS({ type: 'input_button/create', name: m.trigger.newName.trim() });
+          const entry = (await h.callWS({ type: 'config/entity_registry/list' })).find(e => e.platform === 'input_button' && e.unique_id === made.id);
+          m.trigger.entity = entry?.entity_id || 'input_button.' + made.id; m.trigger.newName = '';
+        }
         await h.callApi('POST', 'config/automation/config/homeforge_bau_' + Date.now(), toConfig(h, m));
-        draft = empty(); said = ''; this.note = '✓ Gespeichert und aktiv.'; this.redraw();
+        this.note = '✓ Gespeichert und aktiv.' + (m.trigger.type === 'button' ? ' Deinen Knopf findest du unten unter „Meine Knöpfe“.' : ''); draft = empty(); said = ''; this.redraw();
       } catch (e) { out.textContent = 'Speichern ging nicht: ' + errorText(e); }
     }, 'on'), btn('Verwerfen', () => { draft = empty(); said = ''; this.redraw(); }), out);
+
+    const buttons = pool(h, 'button');
+    if (buttons.length) {
+      const mine = this.card(root, 'Meine Knöpfe');
+      for (const id of buttons) this.row(mine, nameOf(h, id), btn('Drücken', () => this.run('input_button', 'press', { entity_id: id }), 'on'));
+    }
   }
 }
 if (!customElements.get('hb-builder')) customElements.define('hb-builder', HbBuilder);
