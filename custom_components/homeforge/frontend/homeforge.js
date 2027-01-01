@@ -664,7 +664,7 @@ class HbPanel extends HTMLElement {
         const t = this.el('span', n); r.append(t, b);
         if (own) {
           const path = 'config/automation/config/' + s.attributes.id;
-          if (phones.length) r.append(this.button('Empfänger', async btn => {
+          if (phones.length && !String(s.attributes.id).startsWith('homeforge_bau_')) r.append(this.button('Empfänger', async btn => {
             try {
               const cfg = await h.callApi('GET', path);
               btn.replaceWith(this.choice([['', 'Handy wählen'], ...phones], cfg.use_blueprint.input.phone, async v => {

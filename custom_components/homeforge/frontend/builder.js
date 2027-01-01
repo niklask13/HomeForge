@@ -295,7 +295,7 @@ class HbBuilder extends Base {
     save.append(el('p', 'Nach dem Speichern ist die Automation sofort aktiv. Ausschalten oder löschen kannst du sie unter ⚙ Einstellungen → Automationen.'), sure('Automation speichern', async () => {
       const gaps = missing(m); if (gaps.length) { out.textContent = gaps.join(' '); return; }
       try {
-        await h.callApi('POST', 'config/automation/config/homeforge_' + Date.now(), toConfig(h, m));
+        await h.callApi('POST', 'config/automation/config/homeforge_bau_' + Date.now(), toConfig(h, m));
         draft = empty(); said = ''; this.note = '✓ Gespeichert und aktiv.'; this.redraw();
       } catch (e) { out.textContent = 'Speichern ging nicht: ' + errorText(e); }
     }, 'on'), btn('Verwerfen', () => { draft = empty(); said = ''; this.redraw(); }), out);
