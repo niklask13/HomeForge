@@ -357,6 +357,7 @@ function views(list, cfg, look, h, store) {
       if (pic) energy.cards = energy.cards.map(c => c.type === 'custom:hb-energy' ? { ...c, image: pic } : c);
     }
   }
+  if (h.user?.is_admin) add('bauen', 'Neue Automation', 'Automationen', [card('builder', {})]);
   (look.floors || []).forEach((f, i) => { if (f.img || f.model) add('stockwerk' + i, f.n || 'Stockwerk ' + (i + 1), 'Stockwerke', [card('floor', { floor: f, store: () => store({ floors: look.floors }) })]); });
   return list;
 }
@@ -422,7 +423,7 @@ function settings(panel, card, line, look) {
   draw(); floors.append(btn('+ Stockwerk', () => { look.floors.push({ n: '', img: '', pins: [] }); draw(); }));
 }
 
-const api = { views, settings, money, season, houseImage, planAutomation };
+const api = { views, settings, money, season, houseImage, planAutomation, kit: { el, btn, sure, select, Base, errorText } };
 if (typeof customElements !== 'undefined') {
   for (const [name, type] of [['vacuum', HbVacuum], ['battery', HbBattery], ['money', HbMoney], ['program', HbProgram], ['laundry', HbLaundry], ['floor', HbFloor]]) if (!customElements.get('hb-' + name)) customElements.define('hb-' + name, type);
   window.HomeForgeExtras = api;

@@ -1,6 +1,6 @@
 /* HomeForge 0.8 – Oberfläche für Home Assistant */
 (() => {
-const VERSION = '0.8.0';
+const VERSION = '0.9.0';
 const MODS = {
   heating: { n: 'Heizraum', p: 'heizraum', i: 'mdi:heating-coil', re: /heiz|puffer|vorlauf|ruecklauf|rücklauf|warmwasser|kessel|boiler|w(ae|ä)rmepumpe|heat/i },
   laundry: { n: 'Waschraum', p: 'waschraum', i: 'mdi:washing-machine', re: /wasch|trockner|sp(ue|ü)l|washer|dryer|dishwash/i },
@@ -530,7 +530,7 @@ class HbPanel extends HTMLElement {
   set narrow(n) { this._narrow = n; }
   set hass(h) {
     this.h = h;
-    if (!this.loading) { this.loading = true; Promise.all([h.callWS({ type: 'frontend/get_system_data', key: STORE }).then(r => r?.value || {}, () => ({})), window.HomeForgeExtras ? null : import('/homeforge_static/app/extras.js?v=' + VERSION).catch(() => {})]).then(([all]) => { this.look = all._look || {}; this.draw(); }); return; }
+    if (!this.loading) { this.loading = true; Promise.all([h.callWS({ type: 'frontend/get_system_data', key: STORE }).then(r => r?.value || {}, () => ({})), window.HomeForgeExtras ? null : import('/homeforge_static/app/extras.js?v=' + VERSION).then(() => import('/homeforge_static/app/builder.js?v=' + VERSION)).catch(() => {})]).then(([all]) => { this.look = all._look || {}; this.draw(); }); return; }
     if (!this.drawn) this.draw(); else for (const c of this.cards || []) c.hass = h;
   }
   colors(look) {

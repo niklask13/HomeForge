@@ -46,6 +46,7 @@
 ## Was er kann
 - **Raumkacheln** je Etage: Licht mit Helligkeit, Rollläden, Heizung, Lüfter, Temperatur
 - **Energiefluss**: PV, Netz, Akku und Haus mit bewegten Linien
+- **Automationen bauen**: in einem Satz beschreiben oder zusammenklicken, vor dem Speichern prüfen
 - **Weitere Seiten**, nur wenn ausgewählt: Heizraum, Wärmepumpe, Waschraum, Entkalkungsanlage, Antminer, BambuLab 3D-Drucker, UGREEN NAS, KNX, Saugroboter, Hausansicht mit eigenem Foto oder 3D-Modell
 - **Heizungsregelung** auf der Wärmepumpen-Seite: Raum-Soll, Warmwasser-Soll, Betriebsart, immer mit Rückfrage
 - **Selbst anpassen**: Kacheln verschieben, anlegen, umbenennen, löschen
