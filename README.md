@@ -96,6 +96,8 @@ Danach steht **HomeForge** in der Seitenleiste. Falls nicht: Seite neu laden bzw
 Anpassungen gelten für alle Benutzer. Wenn du eine Seite einmal angepasst hast, erscheinen neue Geräte dort nicht mehr automatisch. Füge sie über „Flächen + / −“ hinzu oder wähle „Standard“, das deine Kachel-Anpassungen verwirft.
 
 ## Dein Haus in 3D
+
+**Farben aus deinen Fotos:** Beim Stockwerk auf „🎨 Oberflächen aus Foto“ tippen, im Modell eine Fläche wählen und dann im Foto die passende Stelle antippen. Das geht als Farbe oder als Muster (z. B. Holzboden). Das Foto bleibt in deinem Browser. Ist dein Modell aus einer älteren Version, lade die Scan-ZIP neu hoch, damit jede Wand und jedes Möbelstück einzeln wählbar ist.
 1. Fotografiere dein Haus von mehreren Seiten. Hausnummer, Kennzeichen und Personen bitte nicht mit aufnehmen.
 2. Gib die Fotos in Claude und schreibe zum Beispiel: „Erstelle aus diesen Fotos ein einfaches 3D-Modell meines Hauses als .glb-Datei.“ Ein paar Maße (Breite, Tiefe, Höhe) helfen.
 3. Lade die .glb-Datei im Konfigurator bei „Hausansicht“ hoch.

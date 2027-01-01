@@ -80,25 +80,43 @@ def _triangles(points):
 
 
 def _meshes(data):
-    mesh = {name: [] for name in COLORS}
+    # Jede Wand, Tür, jedes Möbelstück und jeder Raumboden bekommt ein eigenes
+    # Material ("wall:3"), damit man es später einzeln einfärben kann
+    mesh = {}
+    part = 0
+
+    def points_of(kind):
+        return mesh.setdefault(f"{kind}:{part}", [])
 
     def box(name, t, x0, x1, y0, y1, z0, z1):
         if x1 - x0 < 0.005 or y1 - y0 < 0.005 or z1 - z0 < 0.002:
             return
         v = [_point(t, (x, y, z)) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
         for a, b, c, d in FACES:
-            mesh[name] += [v[a], v[b], v[c], v[a], v[c], v[d]]
+            points_of(name).extend((v[a], v[b], v[c], v[a], v[c], v[d]))
+
+    def ground(floor, lift):
+        corners = [_point(floor["transform"], p) for p in floor.get("polygonCorners") or []]
+        if len(corners) < 3:
+            return False
+        corners = [(x, y + lift, z) for x, y, z in corners]
+        for a, b, c in _triangles(corners):
+            points_of("floor").extend((corners[a], corners[c], corners[b]))
+        return True
 
     for floor in data["floors"]:
-        corners = [_point(floor["transform"], p) for p in floor.get("polygonCorners") or []]
-        if len(corners) >= 3:
-            for a, b, c in _triangles(corners):
-                mesh["floor"] += [corners[a], corners[c], corners[b]]
-        else:
+        if not ground(floor, 0):
             w, h = (v / 2 for v in floor["dimensions"][:2])
             box("floor", floor["transform"], -w, w, -h, h, -0.02, 0)
 
+    # Einzelne Räume knapp über dem Gesamtboden
+    for room in data.get("rooms") or []:
+        for floor in room.get("floors") or []:
+            part += 1
+            ground(floor, 0.004)
+
     for wall in data["walls"]:
+        part += 1
         t = wall["transform"]
         w, h = (v / 2 for v in wall["dimensions"][:2])
         top = h  # volle Wandhöhe
@@ -123,6 +141,7 @@ def _meshes(data):
         box("wall", t, x, w, -h, top, -0.05, 0.05)
 
     for item in data.get("objects", []):
+        part += 1
         t = item["transform"]
         w, h, z = (v / 2 for v in item["dimensions"])
         kind = next(iter(item.get("category") or {}), "")
@@ -156,6 +175,15 @@ def _normals(points):
     return result
 
 
+def _uvs(points, normals):
+    """Texturkoordinaten in Metern, passend zur Ausrichtung der Fläche."""
+    result = []
+    for p, n in zip(points, normals):
+        x, y, z = (abs(v) for v in n)
+        result.append((p[0], p[2]) if y >= x and y >= z else (p[2], -p[1]) if x >= z else (p[0], -p[1]))
+    return result
+
+
 def _glb(mesh):
     everything = [p for points in mesh.values() for p in points]
     low = [min(p[i] for p in everything) for i in range(3)]
@@ -168,15 +196,15 @@ def _glb(mesh):
     }
     binary = bytearray()
 
-    def add(points, limits):
+    def add(points, limits, size=3):
         doc["bufferViews"].append(
-            {"buffer": 0, "byteOffset": len(binary), "byteLength": len(points) * 12, "target": 34962}
+            {"buffer": 0, "byteOffset": len(binary), "byteLength": len(points) * size * 4, "target": 34962}
         )
         for p in points:
-            binary.extend(struct.pack("<3f", *p))
+            binary.extend(struct.pack(f"<{size}f", *p))
         accessor = {
             "bufferView": len(doc["bufferViews"]) - 1,
-            "componentType": 5126, "count": len(points), "type": "VEC3",
+            "componentType": 5126, "count": len(points), "type": f"VEC{size}",
         }
         if limits:
             accessor["min"] = [min(p[i] for p in points) for i in range(3)]
@@ -186,7 +214,7 @@ def _glb(mesh):
 
     for name, points in mesh.items():
         moved = [tuple(p[i] - offset[i] for i in range(3)) for p in points]
-        color = COLORS[name]
+        color = COLORS[name.split(":")[0]]
         material = {
             "name": name, "doubleSided": True,
             "pbrMetallicRoughness": {
@@ -195,10 +223,11 @@ def _glb(mesh):
         }
         if color[3] < 1:
             material["alphaMode"] = "BLEND"
+        normals = _normals(moved)
         doc["materials"].append(material)
         doc["meshes"][0]["primitives"].append(
             {
-                "attributes": {"POSITION": add(moved, True), "NORMAL": add(_normals(moved), False)},
+                "attributes": {"POSITION": add(moved, True), "NORMAL": add(normals, False), "TEXCOORD_0": add(_uvs(moved, normals), False, 2)},
                 "material": len(doc["materials"]) - 1,
             }
         )

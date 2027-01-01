@@ -296,6 +296,7 @@ class HbFloor extends Base {
         else this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: p.e }, bubbles: true, composed: true }));
       }, on ? 'pin on' : 'pin');
     };
+    if (this.paint) { c.append(this.paint); return; }
     if (f.model) {
       load3d();
       // Der Betrachter bleibt erhalten, damit Drehung und Zoom beim Aktualisieren stehen bleiben
@@ -331,6 +332,14 @@ class HbFloor extends Base {
       c.append(box);
     }
     if (!h.user?.is_admin) return;
+    if (f.model && window.HomeForgePaint) this.row(c, 'Aussehen', btn('🎨 Oberflächen aus Foto', () => {
+      const leave = () => { this.paint = null; this.busy = false; this.sig = null; this.redraw(); };
+      this.paint = window.HomeForgePaint.editor({
+        kit: api.kit, url: f.model, name: f.n || 'Stockwerk', close: leave,
+        save: async file => { f.model = (await uploadModel(this.h, file, { floor: true })).url; await this.c.store(); },
+      });
+      this.redraw(); this.busy = true;
+    }));
     const all = Object.keys(h.states).filter(id => ['light', 'cover', 'climate', 'switch', 'sensor', 'binary_sensor'].includes(id.split('.')[0]) && !h.entities?.[id]?.entity_category);
     this.row(c, this.place ? 'Jetzt auf die Stelle tippen' : f.model ? 'Gerät auf das Modell setzen' : 'Gerät auf das Bild setzen', select([['', 'Gerät wählen'], ...all.map(id => [id, nameOf(h, id)]).sort((a, b) => a[1].localeCompare(b[1]))], this.place || '', v => { this.place = v; this.busy = false; this.redraw(); this.busy = !!v; }));
     if (f.pins.length) this.row(c, 'Zuletzt gesetztes Gerät', sure('Entfernen', async () => { f.pins.pop(); try { await this.c.store(); } catch (e) { this.say('Speichern ging nicht.'); } this.redraw(); }));
