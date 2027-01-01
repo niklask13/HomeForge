@@ -266,30 +266,73 @@ async function upload(h, file) {
   return `/api/image/serve/${(await r.json()).id}/original`;
 }
 
+async function uploadModel(h, file, extra) {
+  const body = new FormData(); body.append('file', file);
+  const r = await h.fetchWithAuth('/api/file_upload', { method: 'POST', body });
+  if (!r.ok) throw new Error('Hochladen abgelehnt (' + r.status + ')');
+  return h.callWS({ type: 'homeforge/house_model', file_id: (await r.json()).file_id, ...extra });
+}
+
+const isModel = f => f.name.toLowerCase().endsWith('.glb');
+const load3d = () => {
+  if (document.querySelector('script[data-homeforge-3d]')) return;
+  const sc = el('script'); sc.type = 'module'; sc.dataset.homeforge3d = ''; sc.src = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js'; document.head.append(sc);
+};
+
 class HbFloor extends Base {
   watch() { return this.c.floor.pins.map(p => p.e); }
   draw(root) {
-    const h = this.h, f = this.c.floor, c = this.card(root, f.n || 'Stockwerk'), box = el('div', null, 'plan'), img = el('img');
-    img.src = f.img; box.append(img);
-    if (this.place) img.onclick = async ev => {
-      const r = img.getBoundingClientRect();
+    const h = this.h, f = this.c.floor, c = this.card(root, f.n || 'Stockwerk');
+    const add = async pos => {
       f.pins = f.pins.filter(p => p.e !== this.place);
-      f.pins.push({ e: this.place, x: Math.round((ev.clientX - r.left) / r.width * 1000) / 10, y: Math.round((ev.clientY - r.top) / r.height * 1000) / 10 });
+      f.pins.push({ e: this.place, ...pos });
       this.place = ''; this.busy = false; try { await this.c.store(); } catch (e) { this.say('Speichern ging nicht.'); } this.redraw();
     };
-    for (const p of f.pins) {
-      const s = h.states[p.e]; if (!s) continue;
+    const pinFor = p => {
+      const s = h.states[p.e]; if (!s) return null;
       const d = p.e.split('.')[0], on = s.state === 'on' || s.state === 'open';
-      const pin = btn((s.attributes.friendly_name || p.e) + (d === 'sensor' ? ' ' + text(h, p.e) : ''), () => {
+      return btn((s.attributes.friendly_name || p.e) + (d === 'sensor' ? ' ' + text(h, p.e) : ''), () => {
         if (d === 'light') this.run(d, 'toggle', { entity_id: p.e });
         else this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: p.e }, bubbles: true, composed: true }));
       }, on ? 'pin on' : 'pin');
-      pin.style.left = p.x + '%'; pin.style.top = p.y + '%'; box.append(pin);
+    };
+    if (f.model) {
+      load3d();
+      // Der Betrachter bleibt erhalten, damit Drehung und Zoom beim Aktualisieren stehen bleiben
+      if (this.mv?.getAttribute('src') !== f.model) {
+        const mv = this.mv = el('model-viewer'); let from;
+        mv.setAttribute('src', f.model); mv.setAttribute('camera-controls', ''); mv.setAttribute('touch-action', 'pan-y'); mv.setAttribute('alt', '3D-Modell ' + (f.n || 'Stockwerk'));
+        mv.style.cssText = 'display:block;width:100%;height:60vh;max-height:520px';
+        mv.addEventListener('pointerdown', ev => { from = [ev.clientX, ev.clientY]; });
+        mv.addEventListener('click', ev => {
+          if (!this.place || ev.target !== mv || (from && Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) > 8)) return;
+          const hit = mv.positionAndNormalFromPoint?.(ev.clientX, ev.clientY);
+          if (!hit) { this.say('Bitte direkt auf das Modell tippen.'); return; }
+          this.add({ p: String(hit.position), n: String(hit.normal) });
+        });
+      }
+      this.add = add; this.mv.textContent = '';
+      f.pins.forEach((p, i) => {
+        const pin = p.p && pinFor(p); if (!pin) return;
+        pin.slot = 'hotspot-' + i + '-' + p.e.replace('.', '-'); pin.dataset.position = p.p; pin.dataset.normal = p.n; this.mv.append(pin);
+      });
+      c.append(this.mv);
+    } else {
+      const box = el('div', null, 'plan'), img = el('img');
+      img.src = f.img; box.append(img);
+      if (this.place) img.onclick = ev => {
+        const r = img.getBoundingClientRect();
+        add({ x: Math.round((ev.clientX - r.left) / r.width * 1000) / 10, y: Math.round((ev.clientY - r.top) / r.height * 1000) / 10 });
+      };
+      for (const p of f.pins) {
+        const pin = p.x != null && pinFor(p); if (!pin) continue;
+        pin.style.left = p.x + '%'; pin.style.top = p.y + '%'; box.append(pin);
+      }
+      c.append(box);
     }
-    c.append(box);
     if (!h.user?.is_admin) return;
     const all = Object.keys(h.states).filter(id => ['light', 'cover', 'climate', 'switch', 'sensor', 'binary_sensor'].includes(id.split('.')[0]) && !h.entities?.[id]?.entity_category);
-    this.row(c, this.place ? 'Jetzt auf die Stelle im Bild tippen' : 'Gerät auf das Bild setzen', select([['', 'Gerät wählen'], ...all.map(id => [id, nameOf(h, id)]).sort((a, b) => a[1].localeCompare(b[1]))], this.place || '', v => { this.place = v; this.busy = false; this.redraw(); this.busy = !!v; }));
+    this.row(c, this.place ? 'Jetzt auf die Stelle tippen' : f.model ? 'Gerät auf das Modell setzen' : 'Gerät auf das Bild setzen', select([['', 'Gerät wählen'], ...all.map(id => [id, nameOf(h, id)]).sort((a, b) => a[1].localeCompare(b[1]))], this.place || '', v => { this.place = v; this.busy = false; this.redraw(); this.busy = !!v; }));
     if (f.pins.length) this.row(c, 'Zuletzt gesetztes Gerät', sure('Entfernen', async () => { f.pins.pop(); try { await this.c.store(); } catch (e) { this.say('Speichern ging nicht.'); } this.redraw(); }));
   }
 }
@@ -314,7 +357,7 @@ function views(list, cfg, look, h, store) {
       if (pic) energy.cards = energy.cards.map(c => c.type === 'custom:hb-energy' ? { ...c, image: pic } : c);
     }
   }
-  (look.floors || []).forEach((f, i) => { if (f.img) add('stockwerk' + i, f.n || 'Stockwerk ' + (i + 1), 'Stockwerke', [card('floor', { floor: f, store: () => store({ floors: look.floors }) })]); });
+  (look.floors || []).forEach((f, i) => { if (f.img || f.model) add('stockwerk' + i, f.n || 'Stockwerk ' + (i + 1), 'Stockwerke', [card('floor', { floor: f, store: () => store({ floors: look.floors }) })]); });
   return list;
 }
 
@@ -342,10 +385,7 @@ function settings(panel, card, line, look) {
     if (!f.name.toLowerCase().endsWith('.glb')) { info.textContent = 'Bitte eine .glb-Datei wählen.'; return; }
     info.textContent = 'Lädt …';
     try {
-      const body = new FormData(); body.append('file', f);
-      const r = await h().fetchWithAuth('/api/file_upload', { method: 'POST', body });
-      if (!r.ok) throw new Error('Hochladen abgelehnt (' + r.status + ')');
-      await h().callWS({ type: 'homeforge/house_model', file_id: (await r.json()).file_id });
+      await uploadModel(h(), f);
       info.textContent = '✓ Gespeichert.'; remove.hidden = false;
     } catch (e) { info.textContent = errorText(e); }
   };
@@ -356,13 +396,26 @@ function settings(panel, card, line, look) {
     const key = k + suffix, r = line(pics, label + ' · ' + time, file(look.images[key], url => { look.images[key] = url; }));
     r.append(btn('✕', () => { delete look.images[key]; r.querySelector('b').textContent = ''; }));
   }
+  // Ein Stockwerk nimmt ein Bild oder ein 3D-Modell
+  const floorFile = f => {
+    const box = el('span'), input = el('input'), state = el('b', f.model ? '✓ 3D ' : f.img ? '✓ Bild ' : '');
+    input.type = 'file'; input.accept = 'image/jpeg,image/png,image/gif,.glb';
+    input.onchange = async () => {
+      const x = input.files[0]; if (!x) return; state.textContent = 'Lädt … ';
+      try {
+        if (isModel(x)) { f.model = (await uploadModel(h(), x, { floor: true })).url; f.img = ''; state.textContent = '✓ 3D '; }
+        else { f.img = await upload(h(), x); f.model = ''; state.textContent = '✓ Bild '; }
+      } catch (e) { state.textContent = errorText(e) + ' '; }
+    };
+    box.append(state, input); return box;
+  };
   const floors = card('Stockwerke mit Bedienung'), rows = el('div');
-  floors.append(el('p', 'Lade je Stockwerk ein Bild hoch (Grundriss oder 3D-Ansicht von oben). Nach dem Speichern setzt du die Geräte direkt auf das Bild.'), rows);
+  floors.append(el('p', 'Lade je Stockwerk ein Bild (Grundriss) oder ein 3D-Modell (.glb) hoch. Nach dem Speichern setzt du die Geräte direkt darauf.'), rows);
   const draw = () => {
     rows.textContent = '';
     look.floors.forEach((f, i) => {
       const r = el('div', null, 'item');
-      r.append(panel.field(f.n, v => { f.n = v; }, 'Name, z. B. Erdgeschoss'), file(f.img, url => { f.img = url; }), btn('Entfernen', b => { if (b.textContent !== 'Wirklich?') { b.textContent = 'Wirklich?'; return; } look.floors.splice(i, 1); draw(); }));
+      r.append(panel.field(f.n, v => { f.n = v; }, 'Name, z. B. Erdgeschoss'), floorFile(f), btn('Entfernen', b => { if (b.textContent !== 'Wirklich?') { b.textContent = 'Wirklich?'; return; } look.floors.splice(i, 1); draw(); }));
       rows.append(r);
     });
   };

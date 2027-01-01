@@ -27,12 +27,15 @@ def _prepare(source: Path, images: Path, blueprints: Path) -> None:
 
 
 @websocket_api.websocket_command(
-    {vol.Required("type"): f"{DOMAIN}/house_model", vol.Optional("file_id"): str}
+    {vol.Required("type"): f"{DOMAIN}/house_model", vol.Optional("file_id"): str, vol.Optional("floor"): bool}
 )
 @websocket_api.require_admin
 @websocket_api.async_response
 async def _ws_house_model(hass: HomeAssistant, connection, msg) -> None:
-    """Speichert (mit file_id) oder entfernt das 3D-Modell aus den Einstellungen."""
+    """Speichert (mit file_id) oder entfernt ein 3D-Modell aus den Einstellungen.
+
+    Mit floor wird nur die Datei abgelegt und ihre Adresse zurückgegeben.
+    """
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     options = dict(entry.options)
     if "file_id" in msg:
@@ -44,6 +47,9 @@ async def _ws_house_model(hass: HomeAssistant, connection, msg) -> None:
             address = None
         if not address:
             connection.send_error(msg["id"], "model_type", "Bitte eine .glb-Datei wählen.")
+            return
+        if msg.get("floor"):
+            connection.send_result(msg["id"], {"url": address})
             return
         options["house"] = True
         options["house_model"] = address
