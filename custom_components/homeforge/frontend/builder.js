@@ -39,10 +39,10 @@ function match(h, ids, clause, prefer) {
     if (floor && all.some(w => /^(eg|og|kg)$/.test(w)) && !all.includes(floor)) score -= 50;
     if (prefer?.(id)) score += 2;
     return { id, score, special };
-  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+  }).filter(x => x.score > 0).sort((a, b) => b.special - a.special || b.score - a.score);
   if (ids.length === 1) return ids[0];
   const [a, b] = scored;
-  if (!a || (!a.special && b) || (b && a.score - b.score < 0.1)) return '';
+  if (!a || (!a.special && b) || (b && a.special === b.special && a.score - b.score < 0.1)) return '';
   return a.id;
 }
 const time = (h, m) => String(Math.min(23, +h)).padStart(2, '0') + ':' + String(Math.min(59, +(m || 0))).padStart(2, '0');
