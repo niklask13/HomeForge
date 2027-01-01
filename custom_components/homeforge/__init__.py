@@ -3,11 +3,14 @@
 from pathlib import Path
 import shutil
 
-from homeassistant.components import frontend, panel_custom
+import voluptuous as vol
+
+from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
+from .config_flow import _store_file
 from .const import DOMAIN, VERSION
 
 BASE = "/homeforge_static"
@@ -21,6 +24,33 @@ def _prepare(source: Path, images: Path, blueprints: Path) -> None:
         target = blueprints / file.name
         if not target.exists():
             shutil.copyfile(file, target)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/house_model", vol.Optional("file_id"): str}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_house_model(hass: HomeAssistant, connection, msg) -> None:
+    """Speichert (mit file_id) oder entfernt das 3D-Modell aus den Einstellungen."""
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    options = dict(entry.options)
+    if "file_id" in msg:
+        try:
+            address = await hass.async_add_executor_job(
+                _store_file, hass, msg["file_id"], (".glb",)
+            )
+        except ValueError:
+            address = None
+        if not address:
+            connection.send_error(msg["id"], "model_type", "Bitte eine .glb-Datei wählen.")
+            return
+        options["house"] = True
+        options["house_model"] = address
+    else:
+        options.pop("house_model", None)
+    connection.send_result(msg["id"])
+    hass.config_entries.async_update_entry(entry, options=options)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -39,6 +69,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 StaticPathConfig(f"{BASE}/images", str(images), False),
             ]
         )
+        websocket_api.async_register_command(hass, _ws_house_model)
         hass.data[DOMAIN] = True
 
     await panel_custom.async_register_panel(

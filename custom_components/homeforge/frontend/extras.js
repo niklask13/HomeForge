@@ -330,6 +330,26 @@ function settings(panel, card, line, look) {
     input.onchange = async () => { if (!input.files[0]) return; state.textContent = 'Lädt … '; try { done(await upload(h(), input.files[0])); state.textContent = '✓ '; } catch (e) { state.textContent = errorText(e) + ' '; } };
     box.append(state, input); return box;
   };
+  const model = card('3D-Modell des Hauses');
+  model.append(el('p', 'Datei im Format .glb wählen. Sie wird sofort gespeichert und erscheint oben unter „Haus“.'));
+  const input = el('input'), info = el('p', panel.cfg?.house_model ? '✓ Ein Modell ist hinterlegt.' : ''), remove = btn('Modell entfernen', async b => {
+    if (b.textContent !== 'Wirklich?') { b.textContent = 'Wirklich?'; return; }
+    try { await h().callWS({ type: 'homeforge/house_model' }); info.textContent = 'Entfernt.'; b.hidden = true; } catch (e) { info.textContent = errorText(e); }
+  });
+  input.type = 'file'; input.accept = '.glb'; remove.hidden = !panel.cfg?.house_model;
+  input.onchange = async () => {
+    const f = input.files[0]; if (!f) return;
+    if (!f.name.toLowerCase().endsWith('.glb')) { info.textContent = 'Bitte eine .glb-Datei wählen.'; return; }
+    info.textContent = 'Lädt …';
+    try {
+      const body = new FormData(); body.append('file', f);
+      const r = await h().fetchWithAuth('/api/file_upload', { method: 'POST', body });
+      if (!r.ok) throw new Error('Hochladen abgelehnt (' + r.status + ')');
+      await h().callWS({ type: 'homeforge/house_model', file_id: (await r.json()).file_id });
+      info.textContent = '✓ Gespeichert.'; remove.hidden = false;
+    } catch (e) { info.textContent = errorText(e); }
+  };
+  model.append(input, info, remove);
   const pics = card('Hausbilder nach Jahreszeit (Energiefluss)');
   pics.append(el('p', 'Fehlt ein Bild, wird „Standard“ gezeigt. Nachtbilder erscheinen nach Sonnenuntergang.'));
   for (const [k, label] of SLOTS) for (const [suffix, time] of [['', 'Tag'], ['_n', 'Nacht']]) {
