@@ -9,7 +9,6 @@ import math
 import struct
 import zipfile
 
-CUT = 1.3  # Wände auf diese Höhe kürzen, damit man in die Räume sieht
 MAX_JSON = 30_000_000
 
 COLORS = {
@@ -102,7 +101,7 @@ def _meshes(data):
     for wall in data["walls"]:
         t = wall["transform"]
         w, h = (v / 2 for v in wall["dimensions"][:2])
-        top = min(h, -h + CUT)
+        top = h  # volle Wandhöhe
         holes = []
         for kind in ("doors", "windows", "openings"):
             for item in data.get(kind, []):
